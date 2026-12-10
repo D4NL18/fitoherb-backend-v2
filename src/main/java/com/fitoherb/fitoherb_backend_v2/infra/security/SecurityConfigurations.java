@@ -3,6 +3,7 @@ package com.fitoherb.fitoherb_backend_v2.infra.security;
 import com.fitoherb.fitoherb_backend_v2.services.ApiKeyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,6 +32,12 @@ public class SecurityConfigurations {
     private final ApiKeyService apiKeyService;
     private final SyncSchedulerAuthFilter syncSchedulerAuthFilter;
 
+    @Value("${auth.cookie.access-name:fh_access}")
+    private String accessCookieName;
+
+    @Value("${auth.cookie.refresh-name:fh_refresh}")
+    private String refreshCookieName;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) {
         try {
@@ -45,6 +52,7 @@ public class SecurityConfigurations {
                             .requestMatchers("/erp-products/**").authenticated()
                             .anyRequest().permitAll()
                     )
+                    .addFilterBefore(new CsrfHeaderFilter(accessCookieName, refreshCookieName), UsernamePasswordAuthenticationFilter.class)
                     .addFilterBefore(syncSchedulerAuthFilter, UsernamePasswordAuthenticationFilter.class)
                     .addFilterBefore(new ApiKeyAuthenticationFilter(apiKeyService), UsernamePasswordAuthenticationFilter.class)
                     .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
@@ -67,10 +75,14 @@ public class SecurityConfigurations {
                 "https://www.fitoherb.com.br",
                 "https://fitoherb-frontend-prod-973619276831.us-central1.run.app",
                 "https://fitoherb-frontend-qa-973619276831.us-central1.run.app",
-                "https://qa.fitoherb.com.br"
+                "https://qa.fitoherb.com.br",
+                "https://dashboard.fitoherb.com.br",
+                "https://catalogo.fitoherb.com.br",
+                "https://vendedor.fitoherb.com.br"
         ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept", CsrfHeaderFilter.HEADER, ApiKeyAuthenticationFilter.HEADER));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

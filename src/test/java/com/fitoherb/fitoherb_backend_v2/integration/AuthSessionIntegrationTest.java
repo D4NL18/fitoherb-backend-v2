@@ -262,4 +262,60 @@ class AuthSessionIntegrationTest {
             mockMvc.perform(refreshWith(session.refresh())).andExpect(status().isUnauthorized());
         }
     }
+
+    @Nested
+    @DisplayName("CSRF e CORS (P-507)")
+    class CsrfCorsTests {
+
+        @Test
+        @DisplayName("POST autenticado por cookie sem X-Requested-With: 403 CSRF_HEADER_REQUIRED")
+        void cookiePostWithoutHeaderIsForbidden() throws Exception {
+            Session session = login(ADMIN, false);
+            MvcResult result = mockMvc.perform(post("/products").cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isForbidden()).andReturn();
+            assertTrue(result.getResponse().getContentAsString().contains("CSRF_HEADER_REQUIRED"));
+        }
+
+        @Test
+        @DisplayName("Logout por cookie sem X-Requested-With: 403 e o refresh continua valido")
+        void logoutWithoutHeaderIsForbidden() throws Exception {
+            Session session = login(USER, false);
+            mockMvc.perform(post("/auth/logout").cookie(new Cookie("fh_refresh", session.refresh())))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(refreshWith(session.refresh())).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("Login nao exige o header")
+        void loginIsExempt() throws Exception {
+            mockMvc.perform(post("/auth/login").cookie(new Cookie("fh_access", "antigo"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + USER + "\",\"password\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("Preflight de vendedor.fitoherb.com.br libera credenciais e X-Requested-With")
+        void corsAllowsHubSubdomains() throws Exception {
+            for (String origin : List.of("https://vendedor.fitoherb.com.br", "https://dashboard.fitoherb.com.br", "https://catalogo.fitoherb.com.br")) {
+                MvcResult result = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/auth/me")
+                                .header("Origin", origin)
+                                .header("Access-Control-Request-Method", "GET")
+                                .header("Access-Control-Request-Headers", "x-requested-with"))
+                        .andExpect(status().isOk()).andReturn();
+                assertEquals(origin, result.getResponse().getHeader("Access-Control-Allow-Origin"));
+                assertEquals("true", result.getResponse().getHeader("Access-Control-Allow-Credentials"));
+                assertTrue(result.getResponse().getHeader("Access-Control-Allow-Headers").toLowerCase().contains("x-requested-with"));
+            }
+        }
+
+        @Test
+        @DisplayName("Preflight de origem fora da allowlist e recusado")
+        void corsRejectsUnknownOrigin() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/auth/me")
+                            .header("Origin", "https://fitoherb.com.br.evil.com")
+                            .header("Access-Control-Request-Method", "POST"))
+                    .andExpect(status().isForbidden());
+        }
+    }
 }
