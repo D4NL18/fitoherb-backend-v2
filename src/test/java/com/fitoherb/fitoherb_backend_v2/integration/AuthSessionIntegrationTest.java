@@ -366,4 +366,86 @@ class AuthSessionIntegrationTest {
             mockMvc.perform(get("/auth/me")).andExpect(status().isUnauthorized());
         }
     }
+
+    @Nested
+    @DisplayName("Autorizacao por cargo com a sessao por cookie (sem afrouxar o que ja existia)")
+    class RoleAuthorizationTests {
+
+        @Test
+        @DisplayName("USER: 403 em /users (listar, editar, excluir) e em /auth/register")
+        void userIsForbiddenOnUsers() throws Exception {
+            Cookie access = new Cookie("fh_access", login(USER, false).access());
+            mockMvc.perform(get("/users").cookie(access)).andExpect(status().isForbidden());
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/users/" + SELLER)
+                            .cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Outro Nome\",\"role\":\"ADMIN\"}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + SELLER)
+                            .cookie(access).header(XRW, XHR))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"novo@fitoherb.com.br\",\"name\":\"Novo\",\"role\":\"ADMIN\"}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("USER continua com acesso aos CRUDs de produtos, categorias, fornecedores e banners")
+        void userKeepsCrudAccess() throws Exception {
+            Cookie access = new Cookie("fh_access", login(USER, false).access());
+            for (String path : List.of("/products", "/product_categories", "/suppliers", "/banners")) {
+                mockMvc.perform(get(path).cookie(access)).andExpect(status().isOk());
+            }
+        }
+
+        @Test
+        @DisplayName("SELLER: 403 em produtos, categorias, fornecedores e banners (leitura e escrita)")
+        void sellerIsForbiddenOnCruds() throws Exception {
+            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            for (String path : List.of("/products", "/product_categories", "/suppliers", "/banners")) {
+                mockMvc.perform(get(path).cookie(access)).andExpect(status().isForbidden());
+            }
+            for (String path : List.of("/products/qualquer", "/product_categories/qualquer", "/suppliers/qualquer", "/banners/qualquer")) {
+                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path)
+                                .cookie(access).header(XRW, XHR))
+                        .andExpect(status().isForbidden());
+            }
+            mockMvc.perform(get("/users").cookie(access)).andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("SELLER mantem a aba Rotas (locais salvos)")
+        void sellerKeepsRoutes() throws Exception {
+            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            mockMvc.perform(get("/scheduled-routes").cookie(access))
+                    .andExpect(result -> assertNotEquals(403, result.getResponse().getStatus()));
+        }
+
+        @Test
+        @DisplayName("ADMIN: lista usuarios com codVendedor")
+        void adminListsUsers() throws Exception {
+            Cookie access = new Cookie("fh_access", login(ADMIN, false).access());
+            mockMvc.perform(get("/users/" + SELLER).cookie(access))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.codVendedor").value("V100"));
+        }
+
+        @Test
+        @DisplayName("P-508: cadastro de SELLER sem codigo → 400 no campo codVendedor; codigo repetido → 409")
+        void registerSellerValidation() throws Exception {
+            Cookie access = new Cookie("fh_access", login(ADMIN, false).access());
+            mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.codVendedor").value(
+                            com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants.MSG_COD_VENDEDOR_REQUIRED));
+            mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\",\"codVendedor\":\"V100\"}"))
+                    .andExpect(status().isConflict());
+            mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"novo.user@fitoherb.com.br\",\"name\":\"Novo User\",\"role\":\"USER\",\"codVendedor\":\"V200\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.codVendedor").value(
+                            com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants.MSG_COD_VENDEDOR_NOT_ALLOWED));
+        }
+    }
 }
