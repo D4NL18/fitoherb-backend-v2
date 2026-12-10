@@ -1,57 +1,122 @@
 package com.fitoherb.fitoherb_backend_v2.services;
 
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.fitoherb.fitoherb_backend_v2.entities.User;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
 import com.fitoherb.fitoherb_backend_v2.exceptions.InvalidTokenException;
+import com.fitoherb.fitoherb_backend_v2.infra.security.JwtKeyProvider;
+import com.fitoherb.fitoherb_backend_v2.support.AuthFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+
+import static com.fitoherb.fitoherb_backend_v2.support.AuthFixtures.ISSUER;
+import static com.fitoherb.fitoherb_backend_v2.support.AuthFixtures.LEGACY_SECRET;
 import static org.junit.jupiter.api.Assertions.*;
 
-@ExtendWith(MockitoExtension.class)
+/**
+ * P-500 (RS256 + claims), P-502 (HS256 legado ainda valido por 1 release).
+ */
 class TokenServiceTest {
 
+    private static final JwtKeyProvider KEYS = JwtKeyProvider.ephemeral();
+
     private TokenService tokenService;
-    private static final String SECRET = "minha-chave-secreta-para-testes-fitoherb-123";
     private User user;
 
     @BeforeEach
     void setup() {
-        tokenService = new TokenService();
-        ReflectionTestUtils.setField(tokenService, "secret", SECRET);
+        tokenService = new TokenService(KEYS, AuthFixtures.properties(), LEGACY_SECRET, Clock.systemUTC());
 
         user = new User();
         user.setEmail("daniel@fitoherb.com");
+        user.setName("Daniel");
+        user.setRole(UserRole.ADMIN);
+    }
+
+    private static String legacyHs256(String secret, Instant expiresAt) {
+        return JWT.create()
+                .withIssuer("auth-api")
+                .withSubject("daniel@fitoherb.com")
+                .withClaim("role", "ADMIN")
+                .withExpiresAt(expiresAt)
+                .sign(Algorithm.HMAC256(secret));
     }
 
     @Nested
-    @DisplayName("Testes de Geração de Token")
+    @DisplayName("Geracao RS256")
     class GenerationTests {
 
         @Test
-        void generateTokenSuccess() {
-            String token = tokenService.generateToken(user);
+        @DisplayName("P-500: header RS256 com kid da chave atual")
+        void headerHasRs256AndKid() {
+            DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
+            assertEquals("RS256", jwt.getAlgorithm());
+            assertEquals(KEYS.getKeyId(), jwt.getKeyId());
+            assertEquals(3, jwt.getToken().split("\\.").length);
+        }
 
-            assertNotNull(token);
-            assertFalse(token.isEmpty());
-            assertEquals(3, token.split("\\.").length);
+        @Test
+        @DisplayName("P-500: claims iss, aud=fitoherb, sub, name, role, iat e exp = iat + 15 min")
+        void claimsFollowContract() {
+            DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
+            assertEquals(ISSUER, jwt.getIssuer());
+            assertEquals(java.util.List.of("fitoherb"), jwt.getAudience());
+            assertEquals("daniel@fitoherb.com", jwt.getSubject());
+            assertEquals("Daniel", jwt.getClaim("name").asString());
+            assertEquals("ADMIN", jwt.getClaim("role").asString());
+            assertEquals(Duration.ofMinutes(15),
+                    Duration.between(jwt.getIssuedAtAsInstant(), jwt.getExpiresAtAsInstant()));
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = UserRole.class, names = {"ADMIN", "USER"})
+        @DisplayName("P-500: cod_vendedor ausente fora de SELLER")
+        void codVendedorAbsentForNonSeller(UserRole role) {
+            user.setRole(role);
+            user.setCodVendedor("V1");
+            DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
+            assertTrue(jwt.getClaim("cod_vendedor").isMissing());
+        }
+
+        @Test
+        @DisplayName("P-500: cod_vendedor presente para SELLER")
+        void codVendedorPresentForSeller() {
+            user.setRole(UserRole.SELLER);
+            user.setCodVendedor("V0123");
+            DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
+            assertEquals("SELLER", jwt.getClaim("role").asString());
+            assertEquals("V0123", jwt.getClaim("cod_vendedor").asString());
+        }
+
+        @Test
+        @DisplayName("Token verificavel so com a chave publica (o que os outros servicos farao via JWKS)")
+        void verifiableWithPublicKeyOnly() {
+            String token = tokenService.generateToken(user);
+            DecodedJWT jwt = JWT.require(Algorithm.RSA256(KEYS.getPublicKey(), null))
+                    .withIssuer(ISSUER).withAudience("fitoherb").build().verify(token);
+            assertEquals("daniel@fitoherb.com", jwt.getSubject());
         }
     }
 
     @Nested
-    @DisplayName("Testes de Validação de Token")
+    @DisplayName("Validacao")
     class ValidationTests {
 
         @Test
         void validateTokenSuccess() {
-            String token = tokenService.generateToken(user);
-            String subject = tokenService.validateToken(token);
-
-            assertEquals(user.getEmail(), subject);
+            assertEquals(user.getEmail(), tokenService.validateToken(tokenService.generateToken(user)));
         }
 
         @Test
@@ -64,40 +129,98 @@ class TokenServiceTest {
         void validateMalformedToken() {
             assertThrows(InvalidTokenException.class, () -> tokenService.validateToken("token.invalido.aqui"));
         }
-    }
-
-    @Nested
-    @DisplayName("Testes de Segurança e Robustez")
-    class SecurityTests {
 
         @Test
+        @DisplayName("RS256 assinado por outra chave e rejeitado")
         void invalidSignature() {
-            String token = tokenService.generateToken(user);
-
-            TokenService hackerService = new TokenService();
-            ReflectionTestUtils.setField(hackerService, "secret", "wrong-secret");
-
-            assertThrows(InvalidTokenException.class, () -> hackerService.validateToken(token));
+            TokenService attacker = new TokenService(JwtKeyProvider.ephemeral(), AuthFixtures.properties(), LEGACY_SECRET, Clock.systemUTC());
+            String forged = attacker.generateToken(user);
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(forged));
         }
 
         @Test
         void tamperedPayload() {
             String token = tokenService.generateToken(user);
-            String tamperedToken = token.substring(0, token.indexOf(".") + 5) + "X" + token.substring(token.indexOf(".") + 6);
-
-            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(tamperedToken));
+            String[] parts = token.split("\\.");
+            String payload = new String(Base64.getUrlDecoder().decode(parts[1])).replace("ADMIN", "USER");
+            String tampered = parts[0] + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes()) + "." + parts[2];
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(tampered));
         }
 
         @Test
-        void expiredToken() {
-            String expiredToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJhdXRoLWFwaSIsInN1YiI6ImRhbmllbEBmaXRvaGVyYi5jb20iLCJleHAiOjE2NTAwMDAwMDB9.invalid";
-            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(expiredToken));
+        @DisplayName("P-500: RS256 expirado e rejeitado")
+        void expiredRs256IsRejected() {
+            Clock past = Clock.fixed(Instant.now().minus(Duration.ofMinutes(20)), ZoneOffset.UTC);
+            String expired = new TokenService(KEYS, AuthFixtures.properties(), LEGACY_SECRET, past).generateToken(user);
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(expired));
         }
 
         @Test
-        void robustSecret() {
-            ReflectionTestUtils.setField(tokenService, "secret", "");
-            assertThrows(IllegalArgumentException.class, () -> tokenService.generateToken(user));
+        @DisplayName("Issuer de outro ambiente (ex.: QA em producao) e rejeitado")
+        void otherIssuerIsRejected() {
+            String other = JWT.create().withKeyId(KEYS.getKeyId()).withIssuer("https://api-qa.fitoherb.com.br")
+                    .withAudience("fitoherb").withSubject("x@fitoherb.com").withExpiresAt(Instant.now().plusSeconds(60))
+                    .sign(Algorithm.RSA256(KEYS.getPublicKey(), KEYS.getPrivateKey()));
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(other));
+        }
+
+        @Test
+        @DisplayName("Audience diferente de fitoherb e rejeitada")
+        void otherAudienceIsRejected() {
+            String other = JWT.create().withKeyId(KEYS.getKeyId()).withIssuer(ISSUER)
+                    .withAudience("outro").withSubject("x@fitoherb.com").withExpiresAt(Instant.now().plusSeconds(60))
+                    .sign(Algorithm.RSA256(KEYS.getPublicKey(), KEYS.getPrivateKey()));
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(other));
+        }
+
+        @Test
+        @DisplayName("alg=none e rejeitado")
+        void algNoneIsRejected() {
+            String none = JWT.create().withIssuer(ISSUER).withAudience("fitoherb").withSubject("x@fitoherb.com")
+                    .withExpiresAt(Instant.now().plusSeconds(60)).sign(Algorithm.none());
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(none));
+        }
+    }
+
+    @Nested
+    @DisplayName("P-502: transicao HS256")
+    class LegacyTests {
+
+        @Test
+        @DisplayName("HS256 antigo ainda valido e aceito nesta release")
+        void validLegacyIsAccepted() {
+            String legacy = legacyHs256(LEGACY_SECRET, Instant.now().plus(Duration.ofHours(1)));
+            assertEquals("daniel@fitoherb.com", tokenService.validateToken(legacy));
+        }
+
+        @Test
+        @DisplayName("HS256 antigo expirado e rejeitado")
+        void expiredLegacyIsRejected() {
+            String legacy = legacyHs256(LEGACY_SECRET, Instant.now().minusSeconds(5));
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(legacy));
+        }
+
+        @Test
+        @DisplayName("HS256 com outro segredo e rejeitado")
+        void legacyWrongSecretIsRejected() {
+            String legacy = legacyHs256("wrong-secret-wrong-secret-wrong-secret", Instant.now().plusSeconds(60));
+            assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(legacy));
+        }
+
+        @Test
+        @DisplayName("Com a transicao desligada, HS256 e rejeitado")
+        void legacyDisabledRejects() {
+            TokenService strict = new TokenService(KEYS, AuthFixtures.properties(false, ""), LEGACY_SECRET, Clock.systemUTC());
+            String legacy = legacyHs256(LEGACY_SECRET, Instant.now().plusSeconds(60));
+            assertThrows(InvalidTokenException.class, () -> strict.validateToken(legacy));
+        }
+
+        @Test
+        @DisplayName("Segredo legado vazio nunca valida HS256")
+        void emptyLegacySecretRejects() {
+            TokenService noSecret = new TokenService(KEYS, AuthFixtures.properties(), "", Clock.systemUTC());
+            String legacy = legacyHs256(LEGACY_SECRET, Instant.now().plusSeconds(60));
+            assertThrows(InvalidTokenException.class, () -> noSecret.validateToken(legacy));
         }
     }
 }

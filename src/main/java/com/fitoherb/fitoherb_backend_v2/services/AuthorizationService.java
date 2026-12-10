@@ -91,7 +91,8 @@ public class AuthorizationService implements UserDetailsService {
     }
 
     public String refreshToken(String expiredToken) {
-        String email = tokenService.validateAndGetSubjectEvenIfExpired(expiredToken);
+        // P-505: token expirado nao renova mais a sessao.
+        String email = tokenService.validateToken(expiredToken);
 
         User user = (User) userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
