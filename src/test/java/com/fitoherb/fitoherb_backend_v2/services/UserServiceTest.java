@@ -8,6 +8,8 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceNotFoundException;
 import com.fitoherb.fitoherb_backend_v2.mappers.UserMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
+import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -182,6 +184,39 @@ class UserServiceTest {
             when(userRepository.findByEmail(hugeEmail)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class, () -> userService.deleteUserByEmail(hugeEmail));
+        }
+    }
+
+    @Nested
+    @DisplayName("P-508: codigo do vendedor unico")
+    class CodVendedorTests {
+
+        @Test
+        @DisplayName("Rejeita com 409 quando outro usuario ja usa o codigo do vendedor")
+        void updateRejectsDuplicatedCodVendedor() {
+            userEntity.setId("user-1");
+            UserReq req = new UserReq();
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(true);
+
+            assertThrows(ResourceAlreadyExistsException.class, () -> userService.updateUserByEmail("daniel@fitoherb.com", req));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Aceita manter o proprio codigo do vendedor")
+        void updateAcceptsOwnCodVendedor() {
+            userEntity.setId("user-1");
+            UserReq req = new UserReq();
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(false);
+
+            assertDoesNotThrow(() -> userService.updateUserByEmail("daniel@fitoherb.com", req));
+            verify(userRepository).save(userEntity);
         }
     }
 }

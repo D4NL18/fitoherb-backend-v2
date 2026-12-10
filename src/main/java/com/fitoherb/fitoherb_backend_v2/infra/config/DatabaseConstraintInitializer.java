@@ -7,12 +7,37 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.regex.Pattern;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class DatabaseConstraintInitializer implements ApplicationRunner {
 
+    /**
+     * DDL do hub por cargo (P-508). So comandos aditivos e idempotentes: a trava {@link #assertAdditive(String)}
+     * impede que um comando que apague ou reescreva dados seja executado por esta rotina.
+     */
+    static final List<String> HUB_SCHEMA_STATEMENTS = List.of(
+            "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS cod_vendedor VARCHAR(20)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor ON public.users (cod_vendedor) WHERE cod_vendedor IS NOT NULL",
+            // role e ordinal (SELLER = 2). NOT VALID: nao reprocessa linhas antigas, so barra gravacoes novas.
+            "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_cod_vendedor_role_check') THEN "
+                    + "ALTER TABLE public.users ADD CONSTRAINT users_cod_vendedor_role_check "
+                    + "CHECK (cod_vendedor IS NULL OR role = 2) NOT VALID; END IF; END $$"
+    );
+
+    private static final Pattern DESTRUCTIVE_SQL =
+            Pattern.compile("\\b(DROP|TRUNCATE|DELETE|UPDATE|ALTER\\s+COLUMN|RENAME)\\b", Pattern.CASE_INSENSITIVE);
+
     private final JdbcTemplate jdbcTemplate;
+
+    static void assertAdditive(String sql) {
+        if (DESTRUCTIVE_SQL.matcher(sql).find()) {
+            throw new IllegalStateException("Comando de schema bloqueado pela trava anti-perda: apenas DDL aditiva e permitida.");
+        }
+    }
 
     @Override
     public void run(ApplicationArguments args) {
@@ -32,6 +57,18 @@ public class DatabaseConstraintInitializer implements ApplicationRunner {
         }
 
         initializeErpCatalogSchema();
+        initializeHubSchema();
+    }
+
+    private void initializeHubSchema() {
+        for (String statement : HUB_SCHEMA_STATEMENTS) {
+            try {
+                assertAdditive(statement);
+                jdbcTemplate.execute(statement);
+            } catch (Exception e) {
+                log.warn("Schema do hub (cod_vendedor) nao aplicado: {}", e.getMessage());
+            }
+        }
     }
 
     private void initializeErpCatalogSchema() {

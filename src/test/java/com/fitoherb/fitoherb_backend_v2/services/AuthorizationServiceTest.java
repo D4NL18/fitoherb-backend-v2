@@ -7,6 +7,7 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.mappers.AuthMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -284,6 +285,27 @@ class AuthorizationServiceTest {
                 authorizationService.register(req);
             }
             verify(passwordEncoder, times(100)).encode(anyString());
+        }
+    }
+
+    @Nested
+    @DisplayName("P-508: codigo do vendedor no registro")
+    class RegisterCodVendedorTests {
+
+        @Test
+        @DisplayName("Rejeita com 409 quando o codigo do vendedor ja esta em uso")
+        void registerRejectsDuplicatedCodVendedor() {
+            RegisterReq req = new RegisterReq();
+            req.setEmail("seller@fitoherb.com");
+            req.setName("Seller");
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+
+            when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.empty());
+            when(userRepository.existsByCodVendedor("V100")).thenReturn(true);
+
+            assertThrows(ResourceAlreadyExistsException.class, () -> authorizationService.register(req));
+            verify(userRepository, never()).save(any());
         }
     }
 }

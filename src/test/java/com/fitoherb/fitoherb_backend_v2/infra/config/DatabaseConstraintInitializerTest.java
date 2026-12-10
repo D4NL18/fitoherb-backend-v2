@@ -37,4 +37,41 @@ class DatabaseConstraintInitializerTest {
 
         assertDoesNotThrow(() -> initializer.run(new DefaultApplicationArguments()));
     }
+
+    @Test
+    @DisplayName("P-508: aplica DDL de cod_vendedor (coluna nullable + indice unico parcial + check NOT VALID)")
+    void shouldApplyCodVendedorSchema() {
+        initializer.run(new DefaultApplicationArguments());
+
+        for (String statement : DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS) {
+            verify(jdbcTemplate).execute(statement);
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS.stream()
+                .anyMatch(sql -> sql.contains("ADD COLUMN IF NOT EXISTS cod_vendedor VARCHAR(20)")));
+        org.junit.jupiter.api.Assertions.assertTrue(DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS.stream()
+                .anyMatch(sql -> sql.contains("CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor") && sql.contains("WHERE cod_vendedor IS NOT NULL")));
+    }
+
+    @Test
+    @DisplayName("Trava anti-perda: nenhum comando do schema do hub pode apagar ou reescrever dados")
+    void hubSchemaStatementsAreAdditiveOnly() {
+        for (String statement : DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS) {
+            assertDoesNotThrow(() -> DatabaseConstraintInitializer.assertAdditive(statement));
+        }
+    }
+
+    @Test
+    @DisplayName("Trava anti-perda: comandos destrutivos sao barrados antes de chegar ao banco")
+    void destructiveStatementsAreRejected() {
+        for (String destructive : java.util.List.of(
+                "ALTER TABLE users DROP COLUMN cod_vendedor",
+                "DROP TABLE refresh_tokens",
+                "TRUNCATE users",
+                "DELETE FROM users",
+                "UPDATE users SET cod_vendedor = NULL",
+                "ALTER TABLE users ALTER COLUMN cod_vendedor TYPE VARCHAR(5)")) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> DatabaseConstraintInitializer.assertAdditive(destructive), destructive);
+        }
+    }
 }

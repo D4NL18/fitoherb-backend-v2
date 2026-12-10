@@ -8,6 +8,7 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.mappers.AuthMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -116,6 +117,10 @@ public class AuthorizationService implements UserDetailsService {
     public User register(RegisterReq registerReq) {
         if (this.userRepository.findByEmail(registerReq.getEmail()).isPresent()) {
             throw new ResourceAlreadyExistsException("E-mail já está em uso");
+        }
+
+        if (registerReq.getCodVendedor() != null && this.userRepository.existsByCodVendedor(registerReq.getCodVendedor())) {
+            throw new ResourceAlreadyExistsException(ValidationConstants.MSG_COD_VENDEDOR_IN_USE);
         }
 
         String rawPassword = generateSecurePassword();

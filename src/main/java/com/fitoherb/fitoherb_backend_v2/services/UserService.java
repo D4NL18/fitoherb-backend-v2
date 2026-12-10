@@ -5,9 +5,11 @@ import com.fitoherb.fitoherb_backend_v2.dtos.requests.UserReq;
 import com.fitoherb.fitoherb_backend_v2.dtos.responses.UserRes;
 import com.fitoherb.fitoherb_backend_v2.entities.User;
 import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
+import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceNotFoundException;
 import com.fitoherb.fitoherb_backend_v2.mappers.UserMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -51,6 +53,11 @@ public class UserService {
     public void updateUserByEmail(String email, UserReq userReq) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException(USER_NOT_FOUND_MSG + email));
+
+        if (userReq.getCodVendedor() != null
+                && userRepository.existsByCodVendedorAndIdNot(userReq.getCodVendedor(), user.getId())) {
+            throw new ResourceAlreadyExistsException(ValidationConstants.MSG_COD_VENDEDOR_IN_USE);
+        }
 
         try {
             userMapper.updateEntityFromUserReq(userReq, user);
