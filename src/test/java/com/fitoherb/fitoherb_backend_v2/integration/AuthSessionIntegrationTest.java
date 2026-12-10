@@ -35,6 +35,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -316,6 +317,53 @@ class AuthSessionIntegrationTest {
                             .header("Origin", "https://fitoherb.com.br.evil.com")
                             .header("Access-Control-Request-Method", "POST"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /auth/me (P-509)")
+    class MeTests {
+
+        @Test
+        @DisplayName("ADMIN: todos os servicos, codVendedor null")
+        void adminMe() throws Exception {
+            Session session = login(ADMIN, false);
+            mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.name").value("Admin Hub"))
+                    .andExpect(jsonPath("$.email").value(ADMIN))
+                    .andExpect(jsonPath("$.role").value("ADMIN"))
+                    .andExpect(jsonPath("$.codVendedor").isEmpty())
+                    .andExpect(jsonPath("$.servicos.length()").value(11));
+        }
+
+        @Test
+        @DisplayName("USER: CRUDs sem Usuarios e sem Dashboard")
+        void userMe() throws Exception {
+            Session session = login(USER, false);
+            mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value("USER"))
+                    .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
+                            "PRODUTOS", "CATEGORIAS", "FORNECEDORES", "BANNERS", "ALTERAR_SENHA", "CATALOGO")));
+        }
+
+        @Test
+        @DisplayName("SELLER: codVendedor e servicos de vendedor")
+        void sellerMe() throws Exception {
+            Session session = login(SELLER, false);
+            mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value("SELLER"))
+                    .andExpect(jsonPath("$.codVendedor").value("V100"))
+                    .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
+                            "ROTAS", "ALTERAR_SENHA", "CATALOGO", "VENDEDOR")));
+        }
+
+        @Test
+        @DisplayName("Sem sessao: 401")
+        void withoutSessionIsUnauthorized() throws Exception {
+            mockMvc.perform(get("/auth/me")).andExpect(status().isUnauthorized());
         }
     }
 }

@@ -1,8 +1,14 @@
 package com.fitoherb.fitoherb_backend_v2.services;
 
 import com.fitoherb.fitoherb_backend_v2.dtos.requests.LoginReq;
+import com.fitoherb.fitoherb_backend_v2.dtos.responses.MeRes;
 import com.fitoherb.fitoherb_backend_v2.entities.User;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
+import com.fitoherb.fitoherb_backend_v2.exceptions.InvalidTokenException;
+import com.fitoherb.fitoherb_backend_v2.exceptions.UnauthorizedAccessException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 /**
@@ -14,6 +20,8 @@ public class AuthSessionService {
 
     public record SessionTokens(User user, String accessToken, String refreshToken, boolean rememberMe) {
     }
+
+    private static final String MSG_SESSION_MISSING = "Sessão expirada ou inválida. Faça login novamente.";
 
     private final AuthorizationService authorizationService;
     private final TokenService tokenService;
@@ -35,5 +43,21 @@ public class AuthSessionService {
 
     public void logout(String rawRefreshToken) {
         refreshTokenService.revoke(rawRefreshToken);
+    }
+
+    /**
+     * P-509: sessao atual para o hub. Sem sessao de usuario → 401; credencial de servico (API key) → 403.
+     */
+    public MeRes me(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new InvalidTokenException(MSG_SESSION_MISSING);
+        }
+        if (!(authentication.getPrincipal() instanceof User user)) {
+            throw new UnauthorizedAccessException("Disponível apenas para sessões de usuário.");
+        }
+        String codVendedor = user.getRole() == UserRole.SELLER ? user.getCodVendedor() : null;
+        return new MeRes(user.getName(), user.getEmail(), user.getRole(), codVendedor,
+                HubPermissions.servicosPara(user.getRole()));
     }
 }

@@ -3,6 +3,7 @@ package com.fitoherb.fitoherb_backend_v2.controllers;
 import com.fitoherb.fitoherb_backend_v2.dtos.requests.LoginReq;
 import com.fitoherb.fitoherb_backend_v2.dtos.requests.RegisterReq;
 import com.fitoherb.fitoherb_backend_v2.dtos.responses.LoginRes;
+import com.fitoherb.fitoherb_backend_v2.dtos.responses.MeRes;
 import com.fitoherb.fitoherb_backend_v2.entities.User;
 import com.fitoherb.fitoherb_backend_v2.exceptions.InvalidTokenException;
 import com.fitoherb.fitoherb_backend_v2.infra.exceptions.RestErrorMessage;
@@ -24,6 +25,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -110,6 +113,17 @@ public class AuthController {
         sessionService.logout(cookieService.readRefresh(request).orElse(null));
         cookieService.clearSession(response);
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Sessão atual (hub)", description = "Retorna nome, e-mail, cargo, código do vendedor (só SELLER) e os serviços do hub permitidos ao cargo, calculados pela matriz HubPermissions.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Sessão válida", content = @Content(schema = @Schema(implementation = MeRes.class))),
+            @ApiResponse(responseCode = "401", description = "Sem sessão ou sessão expirada", content = @Content(schema = @Schema(implementation = RestErrorMessage.class))),
+            @ApiResponse(responseCode = "403", description = "Credencial de serviço (API key) não tem sessão de usuário", content = @Content(schema = @Schema(implementation = RestErrorMessage.class)))
+    })
+    @GetMapping("/me")
+    public ResponseEntity<MeRes> me() {
+        return ResponseEntity.ok(sessionService.me(SecurityContextHolder.getContext().getAuthentication()));
     }
 
     private void writeSession(HttpServletResponse response, AuthSessionService.SessionTokens session) {
