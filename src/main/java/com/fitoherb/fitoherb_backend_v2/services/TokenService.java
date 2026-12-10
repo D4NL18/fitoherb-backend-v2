@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 
 /**
@@ -52,10 +51,6 @@ public class TokenService {
         this.legacySecret = legacySecret;
         this.clock = clock;
         this.rs256 = Algorithm.RSA256(keys.getPublicKey(), keys.getPrivateKey());
-    }
-
-    public Duration accessTokenTtl() {
-        return properties.accessTokenTtl();
     }
 
     public String generateToken(User user) {

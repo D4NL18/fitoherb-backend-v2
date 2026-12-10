@@ -40,3 +40,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor ON public.users (cod_ven
 -- CHECK NOT VALID criado só se ainda não existir (bloco DO)
 ```
 Rollback: a coluna é nullable e ignorada pela versão anterior do código; não é preciso remover nada para voltar uma versão.
+
+---
+
+### 2.2. Tabela `refresh_tokens` (nova, criada pelo Hibernate a partir de `entities/RefreshToken`)
+- **Descrição de Negócio:** cada linha é um refresh token emitido para uma Sessão. Tokens da mesma Sessão (login → rotações) compartilham a `family_id` (P-504).
+
+| Coluna | Tipo | Nulo? | Padrão | Descrição / Regra |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `VARCHAR(255)` (UUID) | `NOT NULL` | gerado pela JPA | PK |
+| `user_id` | `VARCHAR(255)` | `NOT NULL` | — | FK `users(id)` **`ON DELETE CASCADE`** (excluir o Usuário encerra as sessões dele) |
+| `token_hash` | `VARCHAR(64)` | `NOT NULL` | — | SHA-256 (hex) do valor do cookie. **O valor em claro nunca é gravado.** Único. |
+| `family_id` | `VARCHAR(36)` | `NOT NULL` | — | Agrupa as rotações de um login |
+| `remember_me` | `BOOLEAN` | `NOT NULL` | — | Define se o cookie é persistente (30 dias) ou de sessão |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL` | — | Emissão |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | — | Expiração **absoluta da família** (não é estendida na rotação): 30 dias com lembrar-me, 12 h sem |
+| `revoked_at` | `TIMESTAMPTZ` | `NULL` | — | Preenchido na rotação (uso único), no logout ou na revogação da família por reuso |
+
+#### Índices
+- `uk` em `token_hash` (busca do refresh apresentado, com `SELECT ... FOR UPDATE` para impedir duas rotações simultâneas).
+- `idx_refresh_tokens_family_id` (revogação da família), `idx_refresh_tokens_user_id` (FK), `idx_refresh_tokens_expires_at` (limpeza).
+
+#### Retenção
+Job `RefreshTokenService.deleteExpired` (cron `auth.refresh.cleanup-cron`, padrão 03:30) remove linhas expiradas há mais de 7 dias.
+
+#### Migração
+Tabela nova: criada por `ddl-auto=update` na primeira subida. Nenhuma tabela existente é alterada. Rollback: a versão anterior ignora a tabela.

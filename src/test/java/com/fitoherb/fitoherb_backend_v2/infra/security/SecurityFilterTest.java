@@ -135,4 +135,82 @@ class SecurityFilterTest {
             verify(filterChain).doFilter(request, response);
         }
     }
+
+    @Nested
+    @DisplayName("P-503: SecurityFilter le o cookie fh_access e, nesta release, o Bearer")
+    class CookieAndBearerTests {
+
+        private User admin() {
+            User user = new User();
+            user.setEmail("admin@fitoherb.com");
+            user.setRole(UserRole.ADMIN);
+            return user;
+        }
+
+        @Test
+        @DisplayName("Autentica pelo cookie fh_access")
+        void authenticatesFromAccessCookie() throws Exception {
+            when(tokenService.validateToken("cookie-jwt")).thenReturn("admin@fitoherb.com");
+            when(userRepository.findByEmail("admin@fitoherb.com")).thenReturn(Optional.of(admin()));
+
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+            request.setCookies(new jakarta.servlet.http.Cookie("fh_access", "cookie-jwt"));
+            new SecurityFilter(tokenService, userRepository).doFilter(request, new MockHttpServletResponse(), filterChain);
+
+            assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        }
+
+        @Test
+        @DisplayName("Sem cookie, autentica pelo Authorization: Bearer")
+        void authenticatesFromBearer() throws Exception {
+            when(tokenService.validateToken("bearer-jwt")).thenReturn("admin@fitoherb.com");
+            when(userRepository.findByEmail("admin@fitoherb.com")).thenReturn(Optional.of(admin()));
+
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+            request.addHeader("Authorization", "Bearer bearer-jwt");
+            new SecurityFilter(tokenService, userRepository).doFilter(request, new MockHttpServletResponse(), filterChain);
+
+            assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        }
+
+        @Test
+        @DisplayName("O cookie antigo fitoherb_jwt nao autentica mais")
+        void legacyCookieIsIgnored() throws Exception {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+            request.setCookies(new jakarta.servlet.http.Cookie("fitoherb_jwt", "old"));
+            new SecurityFilter(tokenService, userRepository).doFilter(request, new MockHttpServletResponse(), filterChain);
+
+            assertNull(SecurityContextHolder.getContext().getAuthentication());
+            verifyNoInteractions(tokenService);
+        }
+
+        @Test
+        @DisplayName("Rotas de sessao (/auth/refresh, /auth/logout, /auth/login) e JWKS ignoram o access expirado")
+        void sessionEndpointsSkipAccessToken() throws Exception {
+            for (String path : java.util.List.of("/auth/refresh", "/auth/logout", "/auth/login", "/.well-known/jwks.json")) {
+                MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+                request.setCookies(new jakarta.servlet.http.Cookie("fh_access", "expired"));
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                new SecurityFilter(tokenService, userRepository).doFilter(request, response, filterChain);
+                assertEquals(200, response.getStatus(), path);
+            }
+            verifyNoInteractions(tokenService);
+        }
+
+        @Test
+        @DisplayName("Token invalido: 401 JSON sem ecoar o token")
+        void invalidTokenReturns401WithoutEcho() throws Exception {
+            when(tokenService.validateToken("bad-jwt-value"))
+                    .thenThrow(new com.fitoherb.fitoherb_backend_v2.exceptions.InvalidTokenException("Token JWT inválido ou expirado"));
+
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+            request.setCookies(new jakarta.servlet.http.Cookie("fh_access", "bad-jwt-value"));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            new SecurityFilter(tokenService, userRepository).doFilter(request, response, filterChain);
+
+            assertEquals(401, response.getStatus());
+            assertFalse(response.getContentAsString().contains("bad-jwt-value"));
+            verifyNoInteractions(filterChain);
+        }
+    }
 }

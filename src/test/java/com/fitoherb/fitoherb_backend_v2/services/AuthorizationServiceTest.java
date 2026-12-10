@@ -39,7 +39,6 @@ class AuthorizationServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private AuthMapper authMapper;
-    @Mock private TokenService tokenService;
     @Mock private MailService mailService;
     @Mock private ObjectProvider<AuthenticationManager> authManagerProvider;
     @Mock private ObjectProvider<PasswordEncoder> passwordEncoderProvider;
@@ -55,7 +54,6 @@ class AuthorizationServiceTest {
         authorizationService = new AuthorizationService(
                 userRepository,
                 authMapper,
-                tokenService,
                 mailService,
                 authManagerProvider,
                 passwordEncoderProvider
@@ -151,12 +149,10 @@ class AuthorizationServiceTest {
             Authentication auth = mock(Authentication.class);
             when(auth.getPrincipal()).thenReturn(user);
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
-            when(tokenService.generateToken(user)).thenReturn("jwt_token");
 
-            String token = authorizationService.login(req);
+            User authenticated = authorizationService.authenticate(req);
 
-            assertEquals("jwt_token", token);
-            verify(tokenService).generateToken(user);
+            assertSame(user, authenticated);
         }
 
         @Test

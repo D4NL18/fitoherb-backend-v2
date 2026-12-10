@@ -31,7 +31,6 @@ public class AuthorizationService implements UserDetailsService {
 
     private final UserRepository userRepository;
     private final AuthMapper authMapper;
-    private final TokenService tokenService;
     private final MailService mailService;
 
     private final ObjectProvider<AuthenticationManager> authManagerProvider;
@@ -90,28 +89,19 @@ public class AuthorizationService implements UserDetailsService {
         return isAdmin() || isUser();
     }
 
-    public String refreshToken(String expiredToken) {
-        // P-505: token expirado nao renova mais a sessao.
-        String email = tokenService.validateToken(expiredToken);
-
-        User user = (User) userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
-
-        return tokenService.generateToken(user);
-    }
-
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado com e-mail: " + email));
     }
 
-    public String login(LoginReq loginReq) {
+    /** Confere e-mail e senha e devolve o Usuario autenticado (a emissao de tokens fica no AuthSessionService). */
+    public User authenticate(LoginReq loginReq) {
         var usernamePassword = new UsernamePasswordAuthenticationToken(loginReq.getEmail(), loginReq.getPassword());
 
         var auth = this.authManagerProvider.getObject().authenticate(usernamePassword);
 
-        return tokenService.generateToken((User) auth.getPrincipal());
+        return (User) auth.getPrincipal();
     }
 
     @Transactional

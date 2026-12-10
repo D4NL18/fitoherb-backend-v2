@@ -1,0 +1,265 @@
+package com.fitoherb.fitoherb_backend_v2.integration;
+
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.interfaces.DecodedJWT;
+import com.fitoherb.fitoherb_backend_v2.entities.User;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
+import com.fitoherb.fitoherb_backend_v2.infra.security.AuthProperties;
+import com.fitoherb.fitoherb_backend_v2.infra.security.JwtKeyProvider;
+import com.fitoherb.fitoherb_backend_v2.repositories.RefreshTokenRepository;
+import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.services.TokenService;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Fluxo completo da sessao do hub contra o Postgres de teste (P-500 a P-507).
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class AuthSessionIntegrationTest {
+
+    static final String PASSWORD = "Senha@Forte123";
+    static final String ADMIN = "admin.hub@fitoherb.com.br";
+    static final String USER = "user.hub@fitoherb.com.br";
+    static final String SELLER = "seller.hub@fitoherb.com.br";
+    static final String XRW = "X-Requested-With";
+    static final String XHR = "XMLHttpRequest";
+
+    @Autowired MockMvc mockMvc;
+    @Autowired UserRepository userRepository;
+    @Autowired RefreshTokenRepository refreshTokenRepository;
+    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired JwtKeyProvider keyProvider;
+    @Autowired AuthProperties authProperties;
+
+    record Session(String access, String refresh, List<String> setCookies) {
+    }
+
+    @BeforeEach
+    void seed() {
+        refreshTokenRepository.deleteAll();
+        userRepository.deleteAll();
+        save(ADMIN, "Admin Hub", UserRole.ADMIN, null);
+        save(USER, "User Hub", UserRole.USER, null);
+        save(SELLER, "Seller Hub", UserRole.SELLER, "V100");
+    }
+
+    private void save(String email, String name, UserRole role, String codVendedor) {
+        User user = new User(email, passwordEncoder.encode(PASSWORD), name, role);
+        user.setCodVendedor(codVendedor);
+        userRepository.save(user);
+    }
+
+    static String cookieValue(List<String> setCookies, String name) {
+        return setCookies.stream()
+                .filter(h -> h.startsWith(name + "="))
+                .map(h -> h.substring(name.length() + 1, h.indexOf(';')))
+                .findFirst().orElse(null);
+    }
+
+    static String header(List<String> setCookies, String name) {
+        return setCookies.stream().filter(h -> h.startsWith(name + "=")).findFirst()
+                .orElseThrow(() -> new AssertionError("Set-Cookie ausente: " + name));
+    }
+
+    Session login(String email, boolean rememberMe) throws Exception {
+        MvcResult result = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"rememberMe\":" + rememberMe + "}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return session(result);
+    }
+
+    static Session session(MvcResult result) {
+        List<String> setCookies = result.getResponse().getHeaders("Set-Cookie");
+        return new Session(cookieValue(setCookies, "fh_access"), cookieValue(setCookies, "fh_refresh"), setCookies);
+    }
+
+    MockHttpServletRequestBuilder refreshWith(String refresh) {
+        return post("/auth/refresh").cookie(new Cookie("fh_refresh", refresh)).header(XRW, XHR);
+    }
+
+    @Nested
+    @DisplayName("Login dos 3 cargos (P-503)")
+    class LoginTests {
+
+        @ParameterizedTest
+        @EnumSource(UserRole.class)
+        @DisplayName("Grava fh_access e fh_refresh com os atributos do contrato e apaga os cookies antigos")
+        void loginSetsCookies(UserRole role) throws Exception {
+            String email = switch (role) {
+                case ADMIN -> ADMIN;
+                case USER -> USER;
+                case SELLER -> SELLER;
+            };
+            Session session = login(email, true);
+
+            String access = header(session.setCookies(), "fh_access");
+            assertTrue(access.contains("Path=/"));
+            assertTrue(access.contains("Max-Age=900"));
+            assertTrue(access.contains("HttpOnly"));
+            assertTrue(access.contains("Secure"));
+            assertTrue(access.contains("SameSite=Lax"));
+
+            String refresh = header(session.setCookies(), "fh_refresh");
+            assertTrue(refresh.contains("Path=/auth"));
+            assertTrue(refresh.contains("HttpOnly"));
+            assertTrue(refresh.contains("Secure"));
+            assertTrue(refresh.contains("SameSite=Strict"));
+            assertFalse(refresh.contains("Domain="));
+            assertEquals(43, session.refresh().length());
+
+            for (String legacy : List.of("fitoherb_jwt", "fitoherb_token", "fitoherb_user_email", "fitoherb_user_role")) {
+                assertTrue(header(session.setCookies(), legacy).contains("Max-Age=0"), legacy);
+            }
+
+            DecodedJWT jwt = JWT.decode(session.access());
+            assertEquals("RS256", jwt.getAlgorithm());
+            assertEquals(keyProvider.getKeyId(), jwt.getKeyId());
+            assertEquals(role.name(), jwt.getClaim("role").asString());
+            assertEquals(email, jwt.getSubject());
+            if (role == UserRole.SELLER) {
+                assertEquals("V100", jwt.getClaim("cod_vendedor").asString());
+            } else {
+                assertTrue(jwt.getClaim("cod_vendedor").isMissing());
+            }
+        }
+
+        @Test
+        @DisplayName("Corpo mantem o token depreciado igual ao cookie (transicao)")
+        void bodyKeepsDeprecatedToken() throws Exception {
+            MvcResult result = mockMvc.perform(post("/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + ADMIN + "\",\"password\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isOk()).andReturn();
+            Session session = session(result);
+            assertTrue(result.getResponse().getContentAsString().contains(session.access()));
+            assertFalse(header(session.setCookies(), "fh_refresh").contains("Max-Age"),
+                    "sem lembrar-me o refresh e cookie de sessao");
+        }
+
+        @Test
+        @DisplayName("Senha errada: 401 sem cookies de sessao")
+        void wrongPasswordIsRejected() throws Exception {
+            MvcResult result = mockMvc.perform(post("/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + ADMIN + "\",\"password\":\"errada\"}"))
+                    .andExpect(status().isUnauthorized()).andReturn();
+            assertNull(cookieValue(result.getResponse().getHeaders("Set-Cookie"), "fh_access"));
+        }
+
+        @Test
+        @DisplayName("Cookie fh_access autentica; Bearer ainda autentica nesta release")
+        void cookieAndBearerAuthenticate() throws Exception {
+            Session session = login(USER, false);
+            mockMvc.perform(get("/users/" + USER).cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/users/" + USER).header("Authorization", "Bearer " + session.access()))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    @DisplayName("Refresh rotativo (P-504, P-505)")
+    class RefreshTests {
+
+        @Test
+        @DisplayName("Refresh rotaciona os dois cookies; o novo access autentica")
+        void refreshRotates() throws Exception {
+            Session first = login(ADMIN, true);
+
+            Session second = session(mockMvc.perform(refreshWith(first.refresh()))
+                    .andExpect(status().isOk()).andReturn());
+
+            assertNotNull(second.access());
+            assertNotNull(second.refresh());
+            assertNotEquals(first.refresh(), second.refresh());
+            assertTrue(header(second.setCookies(), "fh_refresh").contains("Max-Age="), "lembrar-me preservado");
+            mockMvc.perform(get("/users").cookie(new Cookie("fh_access", second.access())))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("Reuso de refresh ja usado: 401, apaga cookies e revoga a familia (o refresh novo tambem morre)")
+        void reuseRevokesFamily() throws Exception {
+            Session first = login(SELLER, true);
+            Session second = session(mockMvc.perform(refreshWith(first.refresh())).andExpect(status().isOk()).andReturn());
+
+            MvcResult reuse = mockMvc.perform(refreshWith(first.refresh()))
+                    .andExpect(status().isUnauthorized()).andReturn();
+            assertTrue(header(reuse.getResponse().getHeaders("Set-Cookie"), "fh_refresh").contains("Max-Age=0"));
+
+            mockMvc.perform(refreshWith(second.refresh())).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("JWT expirado (cookie ou Bearer) nao renova a sessao")
+        void expiredJwtDoesNotRefresh() throws Exception {
+            User admin = userRepository.findByEmail(ADMIN).map(User.class::cast).orElseThrow();
+            Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
+            String expired = new TokenService(keyProvider, authProperties, "", past).generateToken(admin);
+
+            mockMvc.perform(post("/auth/refresh").header(XRW, XHR).cookie(new Cookie("fh_access", expired)))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(post("/auth/refresh").header(XRW, XHR).header("Authorization", "Bearer " + expired))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/users").cookie(new Cookie("fh_access", expired)))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("Refresh desconhecido: 401")
+        void unknownRefreshIsRejected() throws Exception {
+            mockMvc.perform(refreshWith("nao-existe")).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    @DisplayName("Logout (P-506)")
+    class LogoutTests {
+
+        @Test
+        @DisplayName("Revoga o refresh e apaga cookies novos e antigos")
+        void logoutRevokesAndClears() throws Exception {
+            Session session = login(USER, true);
+
+            MvcResult result = mockMvc.perform(post("/auth/logout").header(XRW, XHR)
+                            .cookie(new Cookie("fh_refresh", session.refresh()), new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk()).andReturn();
+
+            List<String> cleared = result.getResponse().getHeaders("Set-Cookie");
+            for (String name : List.of("fh_access", "fh_refresh", "fitoherb_jwt", "fitoherb_token", "fitoherb_user_email", "fitoherb_user_role")) {
+                assertTrue(header(cleared, name).contains("Max-Age=0"), name);
+            }
+            mockMvc.perform(refreshWith(session.refresh())).andExpect(status().isUnauthorized());
+        }
+    }
+}
