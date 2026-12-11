@@ -442,6 +442,9 @@ class AuthSessionIntegrationTest {
                             .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\",\"codVendedor\":\"V100\"}"))
                     .andExpect(status().isConflict());
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\",\"codVendedor\":\"v100\"}"))
+                    .andExpect(status().isConflict());
+            mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"email\":\"novo.user@fitoherb.com.br\",\"name\":\"Novo User\",\"role\":\"USER\",\"codVendedor\":\"V200\"}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.codVendedor").value(

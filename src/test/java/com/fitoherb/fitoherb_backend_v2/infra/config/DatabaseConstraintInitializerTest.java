@@ -50,6 +50,9 @@ class DatabaseConstraintInitializerTest {
                 .anyMatch(sql -> sql.contains("ADD COLUMN IF NOT EXISTS cod_vendedor VARCHAR(20)")));
         org.junit.jupiter.api.Assertions.assertTrue(DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS.stream()
                 .anyMatch(sql -> sql.contains("CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor") && sql.contains("WHERE cod_vendedor IS NOT NULL")));
+        org.junit.jupiter.api.Assertions.assertTrue(DatabaseConstraintInitializer.HUB_SCHEMA_STATEMENTS.stream()
+                .anyMatch(sql -> sql.contains("uk_users_cod_vendedor_upper") && sql.contains("(UPPER(cod_vendedor))")),
+                "S-05: unicidade sem diferenciar maiusculas");
     }
 
     @Test

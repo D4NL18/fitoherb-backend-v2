@@ -110,6 +110,21 @@ class CodVendedorValidationTest {
             assertTrue(validator.validate(req).isEmpty());
         }
 
+        @Test
+        @DisplayName("S-05: codigo normalizado com strip + maiusculas (v100 e V100 sao o mesmo vendedor)")
+        void codeIsUppercased() {
+            assertEquals("V100", register(UserRole.SELLER, "v100").getCodVendedor());
+            assertEquals("AB1", register(UserRole.SELLER, "  ab1 ").getCodVendedor());
+            assertEquals("V1", update(UserRole.SELLER, "v1").getCodVendedor());
+        }
+
+        @Test
+        @DisplayName("S-05: caractere de controle nao e removido pela normalizacao e continua invalido")
+        void controlCharStaysInvalid() {
+            var violations = validator.validate(register(UserRole.SELLER, "V\u0000"));
+            assertTrue(codVendedorMessages(violations).contains(MSG_COD_VENDEDOR_INVALID));
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"AB-12", "12 34", "123456789012345678901", "<script>", "1;DROP", "ção1"})
         @DisplayName("P-508: formatos fora de [A-Za-z0-9]{1,20} sao rejeitados")

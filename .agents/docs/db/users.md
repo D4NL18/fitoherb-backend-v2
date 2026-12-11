@@ -29,6 +29,7 @@ O repositório **não usa Flyway nem Liquibase**. O schema é mantido por:
 
 #### Constraints & Índices
 - **Unique parcial:** `uk_users_cod_vendedor` → `CREATE UNIQUE INDEX ... ON users (cod_vendedor) WHERE cod_vendedor IS NOT NULL`. Também serve de índice de busca por código.
+- **Unique sem diferenciar maiúsculas (S-05):** `uk_users_cod_vendedor_upper` → `ON users (UPPER(cod_vendedor)) WHERE cod_vendedor IS NOT NULL`. A aplicação grava o código já normalizado (`strip` + maiúsculas).
 - **Check:** `users_cod_vendedor_role_check` → `CHECK (cod_vendedor IS NULL OR role = 2)` criado com `NOT VALID` (não reprocessa linhas antigas; barra gravações novas). `role` é persistido como ordinal (`ADMIN=0`, `USER=1`, `SELLER=2`), como já fazia `users_role_check`.
 - A obrigatoriedade para `SELLER` **não** está no banco (vendedores já cadastrados não têm código): é garantida pela Bean Validation em `RegisterReq`/`UserReq`. O ADMIN deve preencher o código dos vendedores existentes na próxima edição.
 - Auditoria: a mudança do código fica em `updated_at`/`updated_by` (auditoria JPA já existente).
@@ -37,6 +38,7 @@ O repositório **não usa Flyway nem Liquibase**. O schema é mantido por:
 ```sql
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS cod_vendedor VARCHAR(20);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor ON public.users (cod_vendedor) WHERE cod_vendedor IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor_upper ON public.users (UPPER(cod_vendedor)) WHERE cod_vendedor IS NOT NULL;
 -- CHECK NOT VALID criado só se ainda não existir (bloco DO)
 ```
 Rollback: a coluna é nullable e ignorada pela versão anterior do código; não é preciso remover nada para voltar uma versão.

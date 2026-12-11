@@ -22,6 +22,8 @@ public class DatabaseConstraintInitializer implements ApplicationRunner {
     static final List<String> HUB_SCHEMA_STATEMENTS = List.of(
             "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS cod_vendedor VARCHAR(20)",
             "CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor ON public.users (cod_vendedor) WHERE cod_vendedor IS NOT NULL",
+            // S-05: unicidade sem diferenciar maiusculas (a aplicacao ja grava em maiusculas)
+            "CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor_upper ON public.users (UPPER(cod_vendedor)) WHERE cod_vendedor IS NOT NULL",
             // role e ordinal (SELLER = 2). NOT VALID: nao reprocessa linhas antigas, so barra gravacoes novas.
             "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_cod_vendedor_role_check') THEN "
                     + "ALTER TABLE public.users ADD CONSTRAINT users_cod_vendedor_role_check "

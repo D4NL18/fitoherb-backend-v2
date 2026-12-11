@@ -4,6 +4,8 @@ import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
+import java.util.Locale;
+
 public class CodVendedorCompativelComCargoValidator
         implements ConstraintValidator<CodVendedorCompativelComCargo, CargoComCodVendedor> {
 
@@ -32,11 +34,15 @@ public class CodVendedorCompativelComCargoValidator
         return false;
     }
 
-    /** Campo escondido no formulario chega como "" — tratado como ausente. */
+    /**
+     * Campo escondido no formulario chega como "" — tratado como ausente.
+     * S-05: strip (so espacos Unicode; caracteres de controle ficam e falham na regex) + maiusculas,
+     * para que "v100" e "V100" sejam o mesmo vendedor.
+     */
     public static String normalizar(String codVendedor) {
         if (codVendedor == null || codVendedor.isBlank()) {
             return null;
         }
-        return codVendedor.trim();
+        return codVendedor.strip().toUpperCase(Locale.ROOT);
     }
 }
