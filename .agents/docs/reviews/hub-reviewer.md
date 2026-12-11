@@ -86,3 +86,31 @@ Se o usuário preferir publicar o backend antes, a alternativa é uma mudança d
 
 ## 6. Próximo passo
 Devolver ao **Desenvolvedor** para corrigir o B1 (commit `docs`). Depois disso, a aprovação depende só desse ajuste. Os achados N1 a N11 podem ir para o backlog da release seguinte, que também vai remover o Bearer, o HS256 e o `LoginRes.token`.
+
+---
+
+## Rodada 2 (Reavaliação Final pós-Auto-Healer 1)
+
+> **Data:** 2026-12-11 · **HEAD avaliado:** `abc3504` (branch `feat/hub-por-cargo`) · **Build:** `./gradlew build` — 388 testes, 0 falhas
+> **Escopo:** reavaliação de `B1` e das correções do Auto-Healer 1 (`S-01`, `S-02`, `S-03`, `S-05`, `S-06`, `S-07`)
+
+### Veredito: APROVADO
+
+O bloqueante **B1** da Rodada 1 foi integralmente resolvido e todas as alterações de código do Auto-Healer 1 seguem os padrões de Clean Code, SOLID, baixa complexidade cognitiva e conformidade com `.agents/rules/`, `ADR-006` e `business_rules/hub.md` (`P-500`..`P-510`).
+
+### 1. Verificação do bloqueante e das correções do Auto-Healer 1
+
+| Item | Status | Evidência verificada |
+|---|---|---|
+| **B1** (Gate de release) | **Resolvido** | `.agents/docs/adr/ADR-006-sessao-cookie-rs256.md` (§4.1) e `.agents/docs/business_rules/hub.md` (`P-503` e `P-508`) registram explicitamente a proibição de deploy isolado da Fase 1 em prod/QA, listando Fase 0 (`api.`/`api-qa.`, chaves RS256 de prod e QA) + Fase 2 do frontend e os dois efeitos de quebra. |
+| **S-01** (`PATCH /users/update-password/{email}`) | **Resolvido (autorização)** | `UserController.java:124` aplica `@PreAuthorize("@authorizationService.isAdmin() or @authorizationService.isSelf(#email)")`. `AuthorizationService.isSelf` (linhas 88–95) usa early return e exige `principal instanceof User` (barra credencial de serviço e anônimo). Coberto por `AuthSessionIntegrationTest$PasswordChangeTests`. *Nota:* `PasswordUpdateReq` não adicionou `currentPassword` (registrado como dívida em `hub-seguranca-dividas.md`). |
+| **S-02** (`GET /users/{email}`) | **Resolvido** | `UserController.java:46` reutiliza `isAdmin() or isSelf(#email)` (DRY). Coberto por `AuthSessionIntegrationTest$GetUserTests`. |
+| **S-03** (Revogação de sessões) | **Resolvido** | `RefreshTokenRepository.revokeAllByUser` (JPQL parametrizada com `AND r.revokedAt IS NULL`), `RefreshTokenService.revokeAllByUser` (transacional, log sem PII) e chamadas em `UserService.updatePasswordByEmail` e `UserService.updateUserByEmail` (quando `role` ou `codVendedor` mudam). Coberto por `UserServiceTest$SessionRevocationTests` e `AuthSessionIntegrationTest$PasswordChangeTests.passwordChangeRevokesRefresh`. |
+| **S-05** (`cod_vendedor` case-insensitive) | **Resolvido** | `CodVendedorCompativelComCargoValidator.normalizar` usa `strip().toUpperCase(Locale.ROOT)` (aplicado nos setters de `RegisterReq` e `UserReq`) + índice único parcial `uk_users_cod_vendedor_upper` em `DatabaseConstraintInitializer.java:26` (aditivo, protegido por `assertAdditive`). Coberto por `DatabaseConstraintInitializerTest` e `AuthSessionIntegrationTest$RoleAuthorizationTests` (`"v100"` → 409). |
+| **S-06** (CSRF + `Authorization`) | **Resolvido** | `CsrfHeaderFilter.java:49-59` removeu a isenção de `Authorization` quando há cookie de sessão (`fh_access`/`fh_refresh`), mantendo isenção apenas para Bearer sem cookie, `/auth/login`, `X-API-Key` e `X-Sync-Scheduler-Token`. Alinhado em `ADR-006`, `hub.md` (`P-507`) e `api_contracts/auth.md` (§5). Coberto por `CsrfHeaderFilterTest` e `AuthSessionIntegrationTest$CsrfCorsTests`. |
+| **S-07** / **N5** (Fail-closed de chaves e HS256) | **Resolvido** | `auth.jwt.require-configured-key=true` como padrão em `application.properties` e `AuthProperties`; override removido de `application-qa.properties`; `application-dev.properties` criado com `false`; segredo público padrão removido de `application.properties` e bloqueado em `TokenService.legacyEnabled()` junto com segredos `< 32` bytes. Coberto por `TokenServiceTest$LegacyTests`. |
+
+### 2. Clean Code, SOLID e Governança
+- **Arquitetura e Clean Code:** controllers sem regra de negócio; funções curtas e coesas com early return e no máximo 2 níveis de aninhamento; constantes explícitas (`MIN_LEGACY_SECRET_BYTES`, `TOKEN_BYTES`, `MIN_KEY_BITS`); zero vazamento de entidades JPA, tokens, chaves ou stacktraces.
+- **Governança de documentação:** artefatos canônicos mantidos em `.agents/docs/` (`adr/`, `business_rules/`, `api_contracts/`, `reviews/`), sincronizados entre si após o Auto-Healer 1.
+- **Backlog não bloqueante (release seguinte):** permanecem N1–N4 e N6–N11 da Rodada 1 (N5 fechado em S-07), acrescido de um detalhe cosmético no Swagger de `UserController` (adicionar `@ApiResponse(responseCode = "403")` em `getUserByEmail` e `updatePasswordByEmail`).

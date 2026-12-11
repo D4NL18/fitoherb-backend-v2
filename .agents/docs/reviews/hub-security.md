@@ -129,3 +129,33 @@ Os testes ficaram fora do repositório. Para rodá-los, criei uma cópia por `gi
 1. Corrigir **S-01** (obrigatório) e **S-02** e **S-03** (obrigatórios: ambos estão na superfície desta release).
 2. **S-04** a **S-07** podem virar dívida registrada, com prazo para a próxima release. S-07.2 é barato e recomendado agora.
 3. Rodar de novo `RedTeamHubTest` (no scratchpad) depois do auto-healer: Z1, Z2 e R4 precisam passar.
+
+---
+
+## 5. Rodada 2 (Reauditoria Final pós-Auto-Healer 1)
+
+- **Branch / HEAD:** `feat/hub-por-cargo` (`abc3504`)
+- **Suíte / Red Team:** `./gradlew build` (388 testes, 0 falhas); `RedTeamHubTest` 22/23 passando (única exceção esperada: V4 / S-04, registrada como dívida)
+- **Data:** 2026-12-11
+- **Veredito:** **APROVADO COM RESSALVAS**
+
+Todos os bloqueantes da Rodada 1 (**S-01**, **S-02**, **S-03**) e os itens de defesa em profundidade / fail-closed (**S-05**, **S-06**, **S-07**, **B1**) foram validados diretamente no código-fonte, sem introdução de regressões em JWT/JWKS, cookies, CORS, CSRF ou vazamento de PII em logs.
+
+### Checklist de verificação
+
+| ID | Item | Status | Evidência |
+|---|---|---|---|
+| **S-01** | `PATCH /users/update-password/{email}` restrito a `isAdmin() or isSelf(#email)` | **Corrigido** *(ressalva: Tarefa 2)* | `UserController.java:124` + `AuthorizationService.java:88-95` (`isSelf` rejeita anônimo, `null` e credenciais de serviço) |
+| **S-02** | `GET /users/{email}` restrito a `isAdmin() or isSelf(#email)` | **Corrigido** | `UserController.java:46` |
+| **S-03** | Troca de senha, cargo ou `cod_vendedor` revoga todos os refresh tokens | **Corrigido** | `RefreshTokenRepository.java:24-26`, `RefreshTokenService.java:103-107`, `UserService.java:77-79,96-97` |
+| **S-04** | Limite de tentativas no login (V4) | **Dívida registrada** | `.agents/docs/tasks/hub-seguranca-dividas.md` (Tarefa 1, prazo: release seguinte) |
+| **S-05** | `cod_vendedor` normalizado (`strip` + `toUpperCase`) + índice `UPPER(cod_vendedor)` | **Corrigido** | `CodVendedorCompativelComCargoValidator.java:42-47`, `RegisterReq.java:42`, `UserReq.java:36`, `DatabaseConstraintInitializer.java:26` |
+| **S-06** | `Authorization` não dispensa CSRF com cookie de sessão presente | **Corrigido** | `CsrfHeaderFilter.java:49-59` |
+| **S-07** | Fail-closed RS256 (`require-configured-key=true`) + HS256 legado sem default público e ≥ 32 bytes | **Corrigido** | `application.properties:11,20`, `AuthProperties.java:32`, `application-dev.properties:3`, `application-qa.properties:16`, `TokenService.java:37-38,125-130` |
+| **B1** | Gate de release bloqueante documentado | **Conforme** | `.agents/docs/adr/ADR-006-sessao-cookie-rs256.md` (§4.1) |
+
+### Ressalvas (não bloqueantes para merge da Fase 1)
+1. **Gate de release (ADR-006 §4.1):** a Fase 1 só pode subir para QA/Produção junto com a Fase 0 (domain mapping + segredos RS256 distintos prod/QA + `AUTH_ISSUER` + `AUTH_COOKIE_DOMAIN`) e a Fase 2 do `frontend-v2` (`withCredentials`, `X-Requested-With`, `codVendedor`).
+2. **Dívidas registradas para a release seguinte** (`.agents/docs/tasks/hub-seguranca-dividas.md`):
+   - **Tarefa 1 (S-04):** rate limit / lockout em `POST /auth/login`.
+   - **Tarefa 2 (complemento S-01):** exigir `currentPassword` na troca da própria senha em coordenação com o frontend.
