@@ -1,5 +1,7 @@
 # API Contracts: Auth
 
+> **Desatualizado:** o contrato vigente da sessão está em `api_contracts/auth.md` (ADR-006).
+
 > **Autor:** Arquiteto de Software
 > **Objetivo:** Definir os contratos de integração (API) para Autenticação.
 

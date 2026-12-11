@@ -19,20 +19,20 @@ Toda senha armazenada no banco de dados está hasheada com `BCryptPasswordEncode
 ### AUTH-003: Somente ADMIN registra usuários
 `@PreAuthorize("@authorizationService.isAdmin()")` protege `POST /auth/register`. Um `ROLE_USER` recebe `403 Forbidden`.
 
-### AUTH-004: Token JWT válido por 2 horas
+### AUTH-004: Token JWT válido por 2 horas *(substituída por `hub.md` P-500 a P-506)*
 Token emitido em `POST /auth/login` expira após 2 horas (fuso BRT -03:00). Algoritmo: HMAC256 com secret configurável via `api.security.token.secret`.
 
-### AUTH-005: Refresh aceita token expirado com assinatura válida
+### AUTH-005: Refresh aceita token expirado com assinatura válida *(substituída por `hub.md` P-500 a P-506)*
 `POST /auth/refresh` usa `validateAndGetSubjectEvenIfExpired()`. Tokens forjados (assinatura inválida) são rejeitados mesmo que não estejam expirados.
 
-### AUTH-006: Cookie JWT é HttpOnly
+### AUTH-006: Cookie JWT é HttpOnly *(substituída por `hub.md` P-500 a P-506)*
 O cookie `fitoherb_jwt` é configurado com `HttpOnly = true`, protegendo contra XSS. O JavaScript do frontend não pode acessá-lo.
 
-### AUTH-007: rememberMe determina duração do cookie
+### AUTH-007: rememberMe determina duração do cookie *(substituída por `hub.md` P-500 a P-506)*
 - `rememberMe = true` → `MaxAge = 30 dias`
 - `rememberMe = false` ou ausente → `MaxAge = -1` (sessão de browser)
 
-### AUTH-008: Logout invalida cookies via MaxAge=0
+### AUTH-008: Logout invalida cookies via MaxAge=0 *(substituída por `hub.md` P-500 a P-506)*
 `POST /auth/logout` redefine `fitoherb_jwt` e `fitoherb_user_email` com `MaxAge = 0`, efetivamente removendo-os do browser.
 
 ### AUTH-009: E-mail único por conta
