@@ -45,7 +45,7 @@
 - **Testes:** `AuthSessionIntegrationTest.LogoutTests`.
 
 ### `P-507`: CSRF por header
-- **Declaração:** Requisições `POST/PUT/PATCH/DELETE` que levam cookie de sessão DEVEM trazer `X-Requested-With: XMLHttpRequest`. Isentos: `/auth/login`, `X-API-Key`, `X-Sync-Scheduler-Token` e, nesta release, requisições com `Authorization`. CORS DEVE liberar `dashboard.`, `catalogo.` e `vendedor.fitoherb.com.br` e listar `X-Requested-With`.
+- **Declaração:** Requisições `POST/PUT/PATCH/DELETE` que levam cookie de sessão DEVEM trazer `X-Requested-With: XMLHttpRequest`. Isentos: `/auth/login`, `X-API-Key` e `X-Sync-Scheduler-Token`. Com cookie de sessão presente, `Authorization` (Bearer ou outro) NÃO dispensa o header (S-06). CORS DEVE liberar `dashboard.`, `catalogo.` e `vendedor.fitoherb.com.br` e listar `X-Requested-With`.
 - **Exceção:** `403` `CSRF_HEADER_REQUIRED`.
 - **Testes:** `CsrfHeaderFilterTest`, `AuthSessionIntegrationTest.CsrfCorsTests`.
 

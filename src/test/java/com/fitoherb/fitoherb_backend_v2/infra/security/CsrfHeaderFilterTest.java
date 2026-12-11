@@ -107,10 +107,20 @@ class CsrfHeaderFilterTest {
     }
 
     @Test
-    @DisplayName("Transicao: header Authorization (Bearer) prova origem de script e dispensa o X-Requested-With")
-    void bearerIsExempt() throws Exception {
+    @DisplayName("S-06: cookie de sessao + Authorization (Bearer ou lixo) continua exigindo o header")
+    void authorizationWithSessionCookieStillRequiresHeader() throws Exception {
+        for (String authorization : java.util.List.of("Bearer jwt", "x")) {
+            MockHttpServletRequest request = withSession("POST", "/products");
+            request.addHeader("Authorization", authorization);
+            assertEquals(403, run(request, mock(FilterChain.class)).getStatus(), authorization);
+        }
+    }
+
+    @Test
+    @DisplayName("S-06: Bearer sem cookie de sessao (servidor-a-servidor) nao exige o header")
+    void bearerWithoutCookiePasses() throws Exception {
         FilterChain chain = mock(FilterChain.class);
-        MockHttpServletRequest request = withSession("POST", "/products");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/products");
         request.addHeader("Authorization", "Bearer jwt");
         run(request, chain);
         verify(chain).doFilter(any(), any());

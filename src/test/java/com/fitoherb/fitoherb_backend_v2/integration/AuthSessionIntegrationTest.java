@@ -278,6 +278,16 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
+        @DisplayName("S-06: cookie valido + Authorization lixo sem X-Requested-With: 403")
+        void junkAuthorizationDoesNotBypassCsrf() throws Exception {
+            Session session = login(ADMIN, false);
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + USER)
+                            .cookie(new Cookie("fh_access", session.access())).header("Authorization", "x"))
+                    .andExpect(status().isForbidden());
+            assertTrue(userRepository.findByEmail(USER).isPresent());
+        }
+
+        @Test
         @DisplayName("Logout por cookie sem X-Requested-With: 403 e o refresh continua valido")
         void logoutWithoutHeaderIsForbidden() throws Exception {
             Session session = login(USER, false);

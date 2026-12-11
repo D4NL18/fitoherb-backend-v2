@@ -90,7 +90,7 @@ Com sessão por cookie (`fh_access` ou `fh_refresh` presentes), `POST/PUT/PATCH/
 ```json
 {"status":"FORBIDDEN","message":"Requisição bloqueada: header X-Requested-With ausente.","code":"CSRF_HEADER_REQUIRED"}
 ```
-Isentos: `/auth/login`, `X-API-Key`, `X-Sync-Scheduler-Token` e, nesta release, requisições com `Authorization`.
+Isentos: `/auth/login`, `X-API-Key` e `X-Sync-Scheduler-Token`. `Authorization: Bearer` **não** dispensa o header quando há cookie de sessão (S-06); sem cookie, não há exigência.
 
 ## 6. CORS
 

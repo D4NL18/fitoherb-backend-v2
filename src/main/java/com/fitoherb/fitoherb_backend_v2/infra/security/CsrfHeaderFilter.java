@@ -12,8 +12,8 @@ import java.util.Set;
 /**
  * P-507: protecao CSRF da sessao por cookie. POST/PUT/PATCH/DELETE que levam o cookie de sessao
  * exigem {@code X-Requested-With: XMLHttpRequest} (header customizado = preflight CORS, que so libera
- * origens da allowlist). Isentos: /auth/login, X-API-Key, Cloud Scheduler e, nesta release de
- * transicao, requisicoes com {@code Authorization} (tambem so enviavel por script de origem permitida).
+ * origens da allowlist). Isentos: /auth/login, X-API-Key e Cloud Scheduler. Bearer so dispensa o header
+ * quando nao ha cookie de sessao (S-06): com cookie presente, o header e sempre exigido.
  * Nao e bean: instanciado so na SecurityFilterChain, como o ApiKeyAuthenticationFilter.
  */
 public class CsrfHeaderFilter extends OncePerRequestFilter {
@@ -51,8 +51,7 @@ public class CsrfHeaderFilter extends OncePerRequestFilter {
             return false;
         }
         if (request.getHeader(ApiKeyAuthenticationFilter.HEADER) != null
-                || request.getHeader(SyncSchedulerAuthFilter.HEADER_SCHEDULER_TOKEN) != null
-                || request.getHeader("Authorization") != null) {
+                || request.getHeader(SyncSchedulerAuthFilter.HEADER_SCHEDULER_TOKEN) != null) {
             return false;
         }
         return AuthCookieService.read(request, accessCookieName).isPresent()

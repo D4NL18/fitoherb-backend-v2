@@ -17,7 +17,7 @@
 1. **Token de acesso JWT RS256** com `kid`, validade de 15 min, claims `iss` (`AUTH_ISSUER`), `aud=fitoherb`, `sub` (e-mail), `name`, `role` e `cod_vendedor` (só SELLER). Chave privada só no backend (`AUTH_JWT_PRIVATE_KEY`, PEM PKCS#8); pública em `GET /.well-known/jwks.json` (cache 300 s). Produção sem chave não sobe; fora dela gera par efêmero. QA também exige chave por padrão (várias instâncias no Cloud Run não compartilham um par efêmero).
 2. **Cookies:** `fh_access` (JWT; `HttpOnly; Secure; SameSite=Lax; Path=/; Domain=AUTH_COOKIE_DOMAIN`) e `fh_refresh` (opaco; host-only da API; `HttpOnly; Secure; SameSite=Strict; Path=/auth`). O refresh nunca chega aos subdomínios.
 3. **Refresh rotativo** na tabela `refresh_tokens`: só o hash SHA-256 é gravado; uso único; a família (um login) tem expiração absoluta (30 dias com lembrar-me, 12 h sem); reapresentar um refresh já usado revoga a família inteira. `/auth/refresh` lê só o cookie de refresh — JWT nunca renova. Linha travada (`SELECT … FOR UPDATE`) para duas renovações simultâneas não passarem.
-4. **CSRF:** com sessão por cookie, `POST/PUT/PATCH/DELETE` exigem `X-Requested-With: XMLHttpRequest` (header customizado obriga preflight CORS, que só libera a allowlist). Isentos: `/auth/login`, `X-API-Key`, `X-Sync-Scheduler-Token` e, nesta release, requisições com `Authorization` (mesmo argumento: header não-simples só sai de script de origem permitida).
+4. **CSRF:** com sessão por cookie, `POST/PUT/PATCH/DELETE` exigem `X-Requested-With: XMLHttpRequest` (header customizado obriga preflight CORS, que só libera a allowlist). Isentos: `/auth/login`, `X-API-Key` e `X-Sync-Scheduler-Token`. Com cookie de sessão presente, `Authorization` não dispensa o header (S-06: a proteção não depende só da configuração de CORS).
 5. **Transição (1 release):** o filtro aceita `Authorization: Bearer`; o backend aceita JWT HS256 antigo ainda não expirado (flag `AUTH_ACCEPT_LEGACY_HS256`); `LoginRes.token` continua no corpo, marcado como depreciado.
 6. **Autorização:** o papel efetivo é o campo `role` do banco. A matriz `HubPermissions` (enum `HubService`) é a fonte única dos serviços exibidos pelo hub (`GET /auth/me`). As regras `@PreAuthorize` existentes não foram alteradas.
 
@@ -37,4 +37,5 @@
   - Depende do domain mapping `api.fitoherb.com.br` (Fase 0); sem ele o cookie é de terceiro e o Safari bloqueia.
   - JWKS publica só a chave atual: trocar a chave derruba os access tokens vigentes (no máximo 15 min). Rotação sem corte exigirá publicar também a chave anterior.
   - Bearer, HS256 e `LoginRes.token` devem ser removidos na release seguinte (pendência registrada).
+  - Com a isenção de CSRF por `Authorization` removida (S-06), o frontend antigo (Bearer sem `X-Requested-With`) recebe 403 em escritas quando o navegador também enviar o cookie de sessão — reforça o gate de release (§4.1).
   - Vendedores já cadastrados não têm `cod_vendedor`; o ADMIN precisa preenchê-lo.
