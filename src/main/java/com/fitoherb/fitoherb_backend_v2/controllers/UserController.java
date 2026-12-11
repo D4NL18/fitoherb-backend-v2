@@ -33,7 +33,7 @@ public class UserController {
 
     private final UserService userService;
 
-    @Operation(summary = "Get user by email", description = "Retrieves detailed profile information for a specific user using their email address. Requires an active authenticated session.")
+    @Operation(summary = "Get user by email", description = "Dados do usuário pelo e-mail. ADMIN lê qualquer conta; os demais cargos só a própria (403 nos outros casos).")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "User found", content = @Content(schema = @Schema(implementation = UserRes.class))),
             @ApiResponse(responseCode = "404", description = "User not found",
@@ -43,7 +43,7 @@ public class UserController {
                     content = @Content(schema = @Schema(implementation = RestErrorMessage.class),
                             examples = @ExampleObject(name = "Unauthorized", value = "{\"status\": \"UNAUTHORIZED\", \"message\": \"Token JWT invalid or expired\"}")))
     })
-    @PreAuthorize("@authorizationService.isAuthenticated()")
+    @PreAuthorize("@authorizationService.isAdmin() or @authorizationService.isSelf(#email)")
     @GetMapping("/{email}")
     public ResponseEntity<UserRes> getUserByEmail(
             @Parameter(description = "Registered email of the user", example = "daniel.marinho@example.com")

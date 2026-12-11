@@ -486,4 +486,26 @@ class AuthSessionIntegrationTest {
             assertEquals(200, changePassword(ADMIN, SELLER));
         }
     }
+
+    @Nested
+    @DisplayName("S-02: GET /users/{email} so do proprio usuario (ou pelo ADMIN)")
+    class GetUserTests {
+
+        @Test
+        @DisplayName("USER lendo o SELLER: 403 sem vazar dados")
+        void userCannotReadOtherUser() throws Exception {
+            Cookie access = new Cookie("fh_access", login(USER, false).access());
+            MvcResult result = mockMvc.perform(get("/users/" + SELLER).cookie(access))
+                    .andExpect(status().isForbidden()).andReturn();
+            assertFalse(result.getResponse().getContentAsString().contains("V100"));
+        }
+
+        @Test
+        @DisplayName("SELLER lendo o ADMIN: 403; lendo a si mesmo: 200")
+        void sellerReadsOnlyItself() throws Exception {
+            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            mockMvc.perform(get("/users/" + ADMIN).cookie(access)).andExpect(status().isForbidden());
+            mockMvc.perform(get("/users/" + SELLER).cookie(access)).andExpect(status().isOk());
+        }
+    }
 }
