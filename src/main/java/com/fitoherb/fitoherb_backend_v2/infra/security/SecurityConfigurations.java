@@ -69,6 +69,8 @@ public class SecurityConfigurations {
                 "http://localhost:4100",
                 "http://localhost:4200",
                 "http://localhost:4201",
+                "http://localhost:4202",
+                "http://localhost:4203",
                 "https://fitoherb.web.app",
                 "https://fitoherb.firebaseapp.com",
                 "https://fitoherb.com.br",
