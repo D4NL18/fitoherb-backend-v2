@@ -105,7 +105,7 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Update user password", description = "Performs a secure password update for the specified account. Requires valid current credentials as part of the request.")
+    @Operation(summary = "Update user password", description = "Troca a senha da conta. Só o próprio usuário ou um ADMIN (403 nos demais casos). Revoga as sessões (refresh tokens) do usuário.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Password updated successfully"),
             @ApiResponse(responseCode = "400", description = "Validation error",
@@ -121,7 +121,7 @@ public class UserController {
                     content = @Content(schema = @Schema(implementation = RestErrorMessage.class),
                             examples = @ExampleObject(name = "Update Failed", value = "{\"status\": \"INTERNAL_SERVER_ERROR\", \"message\": \"Failed to update password.\"}")))
     })
-    @PreAuthorize("@authorizationService.isAuthenticated()")
+    @PreAuthorize("@authorizationService.isAdmin() or @authorizationService.isSelf(#email)")
     @PatchMapping("/update-password/{email}")
     public ResponseEntity<Void> updatePasswordByEmail(
             @Parameter(description = "Email of the account whose password will be changed", example = "user@example.com")

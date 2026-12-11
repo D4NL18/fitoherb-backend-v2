@@ -304,4 +304,47 @@ class AuthorizationServiceTest {
             verify(userRepository, never()).save(any());
         }
     }
+
+    @Nested
+    @DisplayName("S-01/S-02: isSelf — o proprio usuario da sessao")
+    class IsSelfTests {
+
+        @org.junit.jupiter.api.AfterEach
+        void clear() {
+            SecurityContextHolder.clearContext();
+        }
+
+        private void authenticate(Object principal) {
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+        }
+
+        @Test
+        @DisplayName("Usuario da sessao e o dono do e-mail")
+        void trueForOwnEmail() {
+            User user = new User("user@fitoherb.com", "h", "User", UserRole.USER);
+            authenticate(user);
+            assertTrue(authorizationService.isSelf("user@fitoherb.com"));
+        }
+
+        @Test
+        @DisplayName("E-mail de outro usuario")
+        void falseForOtherEmail() {
+            authenticate(new User("user@fitoherb.com", "h", "User", UserRole.USER));
+            assertFalse(authorizationService.isSelf("admin@fitoherb.com"));
+            assertFalse(authorizationService.isSelf(null));
+        }
+
+        @Test
+        @DisplayName("Credencial de servico (principal String) e anonimo nunca sao 'self'")
+        void falseForNonUserPrincipal() {
+            authenticate("api-key:rotas");
+            assertFalse(authorizationService.isSelf("api-key:rotas"));
+            SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                    "k", "anonymousUser", java.util.List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+            assertFalse(authorizationService.isSelf("anonymousUser"));
+            SecurityContextHolder.clearContext();
+            assertFalse(authorizationService.isSelf("user@fitoherb.com"));
+        }
+    }
 }

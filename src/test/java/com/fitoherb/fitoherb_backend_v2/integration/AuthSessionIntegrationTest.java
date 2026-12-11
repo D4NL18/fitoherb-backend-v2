@@ -448,4 +448,42 @@ class AuthSessionIntegrationTest {
                             com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants.MSG_COD_VENDEDOR_NOT_ALLOWED));
         }
     }
+
+    @Nested
+    @DisplayName("S-01: troca de senha so do proprio usuario (ou pelo ADMIN)")
+    class PasswordChangeTests {
+
+        private int changePassword(String sessionEmail, String targetEmail) throws Exception {
+            Cookie access = new Cookie("fh_access", login(sessionEmail, false).access());
+            return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/users/update-password/" + targetEmail)
+                            .cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"password\":\"Nova@Senha123\"}"))
+                    .andReturn().getResponse().getStatus();
+        }
+
+        @Test
+        @DisplayName("USER trocando a senha do ADMIN: 403 e a senha do ADMIN nao muda")
+        void userCannotChangeAdminPassword() throws Exception {
+            assertEquals(403, changePassword(USER, ADMIN));
+            login(ADMIN, false);
+        }
+
+        @Test
+        @DisplayName("SELLER trocando a senha do USER: 403")
+        void sellerCannotChangeUserPassword() throws Exception {
+            assertEquals(403, changePassword(SELLER, USER));
+        }
+
+        @Test
+        @DisplayName("USER trocando a propria senha: 200")
+        void userChangesOwnPassword() throws Exception {
+            assertEquals(200, changePassword(USER, USER));
+        }
+
+        @Test
+        @DisplayName("ADMIN troca a senha de outro usuario: 200")
+        void adminChangesOtherPassword() throws Exception {
+            assertEquals(200, changePassword(ADMIN, SELLER));
+        }
+    }
 }

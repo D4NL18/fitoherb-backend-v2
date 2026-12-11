@@ -81,6 +81,19 @@ public class AuthorizationService implements UserDetailsService {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_USER"));
     }
 
+    /**
+     * S-01/S-02: true quando o usuario da sessao e o dono do e-mail informado.
+     * Credencial de servico (principal String) e anonimo nunca sao "self".
+     */
+    public boolean isSelf(String email) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (email == null || authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        return authentication.getPrincipal() instanceof User user && email.equals(user.getEmail());
+    }
+
     public boolean isAdminOrSeller() {
         return isAdmin() || isSeller();
     }
