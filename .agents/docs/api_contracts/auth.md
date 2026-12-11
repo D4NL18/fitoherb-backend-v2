@@ -20,7 +20,7 @@
 | `cod_vendedor` | string | **só quando `role = SELLER`**; ausente nos demais |
 | `iat`, `exp` | number | `exp = iat + 15 min` |
 
-- **Transição (esta release):** o backend aceita JWT HS256 antigo (issuer `auth-api`) ainda não expirado, via `Authorization: Bearer`. Desligável com `AUTH_ACCEPT_LEGACY_HS256=false`. Consumidores novos aceitam **só RS256**.
+- **Transição (esta release):** o backend aceita JWT HS256 antigo (issuer `auth-api`) ainda não expirado, via `Authorization: Bearer`. Desligável com `AUTH_ACCEPT_LEGACY_HS256=false`; só fica ativo se `JWT_SECRET` vier do ambiente, com ≥ 32 bytes e diferente do antigo valor padrão público (S-07). Consumidores novos aceitam **só RS256**.
 
 ## 2. Chaves públicas
 
@@ -32,7 +32,7 @@
 
 | Env (backend) | Uso |
 |---|---|
-| `AUTH_JWT_PRIVATE_KEY` | PEM PKCS#8 (aceita `\n` literal). RSA ≥ 2048 bits. **Obrigatória em prod e QA** (QA: `AUTH_JWT_REQUIRE_KEY=false` só em emergência). Fora disso gera par efêmero com aviso no log (sem a chave). |
+| `AUTH_JWT_PRIVATE_KEY` | PEM PKCS#8 (aceita `\n` literal). RSA ≥ 2048 bits. **Obrigatória em todos os perfis, exceto `dev` e `test`** (S-07), que geram par efêmero com aviso no log (sem a chave). |
 | `AUTH_JWT_KEY_ID` | `kid` publicado. Vazio = thumbprint RFC 7638 da chave. |
 | `AUTH_ISSUER` | `iss` emitido e exigido. |
 

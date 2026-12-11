@@ -216,6 +216,24 @@ class TokenServiceTest {
         }
 
         @Test
+        @DisplayName("S-07: o valor padrao publico do segredo nunca habilita HS256")
+        void publicDefaultSecretRejects() {
+            String publicDefault = "default-secret-do-not-use-in-prod";
+            TokenService unsafe = new TokenService(KEYS, AuthFixtures.properties(), publicDefault, Clock.systemUTC());
+            String forged = legacyHs256(publicDefault, Instant.now().plusSeconds(60));
+            assertThrows(InvalidTokenException.class, () -> unsafe.validateToken(forged));
+        }
+
+        @Test
+        @DisplayName("S-07: segredo com menos de 32 bytes nao habilita HS256")
+        void shortSecretRejects() {
+            String shortSecret = "curto-demais-123";
+            TokenService weak = new TokenService(KEYS, AuthFixtures.properties(), shortSecret, Clock.systemUTC());
+            String forged = legacyHs256(shortSecret, Instant.now().plusSeconds(60));
+            assertThrows(InvalidTokenException.class, () -> weak.validateToken(forged));
+        }
+
+        @Test
         @DisplayName("Segredo legado vazio nunca valida HS256")
         void emptyLegacySecretRejects() {
             TokenService noSecret = new TokenService(KEYS, AuthFixtures.properties(), "", Clock.systemUTC());

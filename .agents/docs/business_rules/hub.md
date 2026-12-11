@@ -20,11 +20,11 @@
 - **Testes:** `TokenServiceTest`, `AuthSessionIntegrationTest.LoginTests`.
 
 ### `P-501`: Chave privada e JWKS
-- **Declaração:** A chave privada DEVE vir de `AUTH_JWT_PRIVATE_KEY` (RSA ≥ 2048, PKCS#8) e NÃO DEVE aparecer em log ou mensagem de erro. Em produção (e QA, por padrão) a ausência da chave DEVE impedir a inicialização; fora disso o sistema gera um par efêmero e registra aviso. A chave pública DEVE ser servida em `GET /.well-known/jwks.json` (público, cache 300 s), sem parâmetros privados.
+- **Declaração:** A chave privada DEVE vir de `AUTH_JWT_PRIVATE_KEY` (RSA ≥ 2048, PKCS#8) e NÃO DEVE aparecer em log ou mensagem de erro. Em todos os perfis, exceto `dev` e `test`, a ausência da chave DEVE impedir a inicialização (padrão `true`, sem override em QA — S-07); em `dev`/`test` o sistema gera um par efêmero e registra aviso. A chave pública DEVE ser servida em `GET /.well-known/jwks.json` (público, cache 300 s), sem parâmetros privados.
 - **Testes:** `JwtKeyProviderTest`, `JwksControllerTest`.
 
 ### `P-502`: Transição HS256
-- **Declaração:** Durante uma release, o sistema DEVE aceitar JWT HS256 antigo (issuer `auth-api`) **ainda não expirado**; desligável por `AUTH_ACCEPT_LEGACY_HS256=false`. Na release seguinte a aceitação DEVE ser removida.
+- **Declaração:** Durante uma release, o sistema DEVE aceitar JWT HS256 antigo (issuer `auth-api`) **ainda não expirado**; desligável por `AUTH_ACCEPT_LEGACY_HS256=false`. O segredo DEVE vir de `JWT_SECRET` (sem padrão no `properties`), ter ≥ 32 bytes e não ser o antigo valor padrão público; caso contrário a transição fica desligada (S-07). Na release seguinte a aceitação DEVE ser removida.
 - **Testes:** `TokenServiceTest.LegacyTests`.
 
 ### `P-503`: Cookies da sessão

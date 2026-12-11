@@ -33,6 +33,9 @@ public class TokenService {
     public static final String CLAIM_COD_VENDEDOR = "cod_vendedor";
 
     private static final String LEGACY_ISSUER = "auth-api";
+    /** S-07: valor que ja foi padrao publico em application.properties; nunca pode validar token. */
+    private static final String PUBLIC_DEFAULT_SECRET = "default-secret-do-not-use-in-prod";
+    private static final int MIN_LEGACY_SECRET_BYTES = 32;
     private static final String MSG_INVALID = "Token JWT inválido ou expirado";
 
     private final JwtKeyProvider keys;
@@ -120,6 +123,9 @@ public class TokenService {
     }
 
     private boolean legacyEnabled() {
-        return properties.jwt().acceptLegacyHs256() && legacySecret != null && !legacySecret.isBlank();
+        return properties.jwt().acceptLegacyHs256()
+                && legacySecret != null
+                && !PUBLIC_DEFAULT_SECRET.equals(legacySecret)
+                && legacySecret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length >= MIN_LEGACY_SECRET_BYTES;
     }
 }

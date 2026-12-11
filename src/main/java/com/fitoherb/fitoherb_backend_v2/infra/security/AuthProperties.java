@@ -23,13 +23,13 @@ public record AuthProperties(
     /**
      * @param privateKey           PEM PKCS#8 da chave RSA (segredo; nunca logar)
      * @param keyId                kid publicado no JWKS; vazio = thumbprint RFC 7638
-     * @param requireConfiguredKey true em producao: sem chave a aplicacao nao sobe
+     * @param requireConfiguredKey padrao true (falha fechada): sem chave a aplicacao nao sobe; so dev/test desligam
      * @param acceptLegacyHs256    transicao: aceita JWT HS256 antigo ainda valido (1 release)
      */
     public record Jwt(
             String privateKey,
             String keyId,
-            @DefaultValue("false") boolean requireConfiguredKey,
+            @DefaultValue("true") boolean requireConfiguredKey,
             @DefaultValue("true") boolean acceptLegacyHs256
     ) {
     }
