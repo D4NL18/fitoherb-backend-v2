@@ -29,6 +29,7 @@
 
 ### `P-503`: Cookies da sessão
 - **Declaração:** O login DEVE gravar `fh_access` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900; Domain=AUTH_COOKIE_DOMAIN` ou host-only) e `fh_refresh` (host-only, `HttpOnly; Secure; SameSite=Strict; Path=/auth`; 30 dias com lembrar-me, senão cookie de sessão) e apagar os cookies antigos. O filtro DEVE autenticar pelo `fh_access` e, nesta release, também por `Authorization: Bearer`. O cookie `fitoherb_jwt` NÃO DEVE mais autenticar. `LoginRes.token` permanece só nesta release (depreciado).
+- **Gate de release:** esta regra só entra em produção ou QA junto com a Fase 0 (`api.` e `api-qa.fitoherb.com.br` mapeados, chaves RS256 de prod e QA) e com a Fase 2 do frontend-v2, nunca sozinha. Com o cliente atual (cross-site em `*.run.app`), o `fh_refresh` não é enviado e a sessão cai a cada 15 min (ADR-006 §4.1).
 - **Testes:** `AuthCookieServiceTest`, `SecurityFilterTest`, `AuthSessionIntegrationTest.LoginTests`.
 
 ### `P-504`: Refresh rotativo de uso único
@@ -52,6 +53,7 @@
 ### `P-508`: Código do vendedor (`cod_vendedor`)
 - **Declaração:** O cadastro e a edição de usuário DEVEM exigir `codVendedor` quando o cargo for SELLER e rejeitá-lo nos demais; formato `^[A-Za-z0-9]{1,20}$`; único entre usuários; valor em branco = ausente.
 - **Exceções:** `400` em `errors.codVendedor`: `"O código do vendedor (ERP) é obrigatório para o cargo Vendedor."`, `"O código do vendedor só pode ser informado para o cargo Vendedor."` ou `"O código do vendedor deve ter de 1 a 20 letras ou números, sem espaços ou símbolos."`; `409` `"Este código de vendedor já está vinculado a outro usuário."`.
+- **Gate de release:** só publicar junto com a Fase 2 do frontend-v2 (campo **Código do vendedor (ERP)** no formulário). Sem ela, criar ou editar um SELLER responde 400 (ADR-006 §4.1).
 - **Regra para consumidores (repo `vendedor.`):** o código usado em consultas vem **somente** do token validado, nunca de query, body ou path.
 - **Testes:** `CodVendedorValidationTest`, `UserServiceTest`, `AuthorizationServiceTest`, `DatabaseConstraintInitializerTest`, `AuthSessionIntegrationTest.RoleAuthorizationTests`.
 

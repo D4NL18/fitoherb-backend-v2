@@ -39,3 +39,10 @@
   - Bearer, HS256 e `LoginRes.token` devem ser removidos na release seguinte (pendência registrada).
   - Com a isenção de CSRF por `Authorization` removida (S-06), o frontend antigo (Bearer sem `X-Requested-With`) recebe 403 em escritas quando o navegador também enviar o cookie de sessão — reforça o gate de release (§4.1).
   - Vendedores já cadastrados não têm `cod_vendedor`; o ADMIN precisa preenchê-lo.
+
+### 4.1 Gate de release (bloqueante)
+A Fase 1 **não pode ir para produção nem para QA sozinha**. Ela só é publicada junto com:
+1. **Fase 0:** `api.fitoherb.com.br` e `api-qa.fitoherb.com.br` mapeados no Cloud Run, e pares RS256 distintos de produção e de QA no Secret Manager, injetados como `AUTH_JWT_PRIVATE_KEY`/`AUTH_JWT_KEY_ID`, junto com `AUTH_ISSUER` e `AUTH_COOKIE_DOMAIN`;
+2. **Fase 2 do frontend-v2:** cliente com `withCredentials`, `X-Requested-With` e o campo `codVendedor` no cadastro de usuários.
+
+**Motivo:** com o frontend atual (API em `*.run.app`, ou seja, cross-site), o `fh_refresh` (`SameSite=Strict`) não acompanha o `/auth/refresh`. A sessão cai a cada 15 min, e cadastrar ou editar um SELLER responde 400 (o `codVendedor` passou a ser obrigatório). Ordem de deploy: Fase 0 → backend + frontend na mesma janela → validação da Fase 6.
