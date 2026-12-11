@@ -481,6 +481,14 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
+        @DisplayName("S-03: refresh emitido antes da troca de senha deixa de valer (401)")
+        void passwordChangeRevokesRefresh() throws Exception {
+            Session victim = login(USER, true);
+            assertEquals(200, changePassword(ADMIN, USER));
+            mockMvc.perform(refreshWith(victim.refresh())).andExpect(status().isUnauthorized());
+        }
+
+        @Test
         @DisplayName("ADMIN troca a senha de outro usuario: 200")
         void adminChangesOtherPassword() throws Exception {
             assertEquals(200, changePassword(ADMIN, SELLER));

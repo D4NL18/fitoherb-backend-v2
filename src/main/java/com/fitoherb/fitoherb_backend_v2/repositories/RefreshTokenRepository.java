@@ -22,6 +22,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Stri
     int revokeFamily(@Param("familyId") String familyId, @Param("now") Instant now);
 
     @Modifying
+    @Query("UPDATE RefreshToken r SET r.revokedAt = :now WHERE r.user.id = :userId AND r.revokedAt IS NULL")
+    int revokeAllByUser(@Param("userId") String userId, @Param("now") Instant now);
+
+    @Modifying
     @Query("DELETE FROM RefreshToken r WHERE r.expiresAt < :limit")
     int deleteExpiredBefore(@Param("limit") Instant limit);
 }

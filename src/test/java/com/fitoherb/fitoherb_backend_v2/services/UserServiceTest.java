@@ -38,6 +38,7 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private UserMapper userMapper;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService userService;
@@ -217,6 +218,47 @@ class UserServiceTest {
 
             assertDoesNotThrow(() -> userService.updateUserByEmail("daniel@fitoherb.com", req));
             verify(userRepository).save(userEntity);
+        }
+    }
+
+    @Nested
+    @DisplayName("S-03: troca de senha e de cargo encerram as sessoes")
+    class SessionRevocationTests {
+
+        @Test
+        @DisplayName("Troca de senha revoga todos os refresh tokens do usuario")
+        void passwordChangeRevokesSessions() {
+            userEntity.setId("user-1");
+            PasswordUpdateReq req = new PasswordUpdateReq();
+            req.setPassword("Nova@Senha123");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(passwordEncoder.encode(anyString())).thenReturn("hash");
+
+            userService.updatePasswordByEmail("daniel@fitoherb.com", req);
+
+            verify(refreshTokenService).revokeAllByUser("user-1");
+        }
+
+        @Test
+        @DisplayName("Mudanca de cargo revoga as sessoes; editar so o nome nao")
+        void roleChangeRevokesSessions() {
+            userEntity.setId("user-1");
+            userEntity.setRole(UserRole.USER);
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+
+            UserReq sameRole = new UserReq();
+            sameRole.setName("Outro Nome");
+            sameRole.setRole(UserRole.USER);
+            userService.updateUserByEmail("daniel@fitoherb.com", sameRole);
+            verify(refreshTokenService, never()).revokeAllByUser(anyString());
+
+            doAnswer(inv -> { userEntity.setRole(UserRole.ADMIN); return null; })
+                    .when(userMapper).updateEntityFromUserReq(any(), any());
+            UserReq promoted = new UserReq();
+            promoted.setName("Outro Nome");
+            promoted.setRole(UserRole.ADMIN);
+            userService.updateUserByEmail("daniel@fitoherb.com", promoted);
+            verify(refreshTokenService).revokeAllByUser("user-1");
         }
     }
 }

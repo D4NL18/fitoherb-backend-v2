@@ -161,4 +161,12 @@ class RefreshTokenServiceTest {
         assertDoesNotThrow(() -> service.revoke(null));
         verify(repository, never()).revokeFamily(anyString(), any());
     }
+
+    @Test
+    @DisplayName("S-03: revoga todas as familias ativas do usuario")
+    void revokeAllByUser() {
+        when(repository.revokeAllByUser("user-1", NOW)).thenReturn(2);
+        service.revokeAllByUser("user-1");
+        verify(repository).revokeAllByUser("user-1", NOW);
+    }
 }

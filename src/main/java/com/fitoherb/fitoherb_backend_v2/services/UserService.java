@@ -4,6 +4,7 @@ import com.fitoherb.fitoherb_backend_v2.dtos.requests.PasswordUpdateReq;
 import com.fitoherb.fitoherb_backend_v2.dtos.requests.UserReq;
 import com.fitoherb.fitoherb_backend_v2.dtos.responses.UserRes;
 import com.fitoherb.fitoherb_backend_v2.entities.User;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
 import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceNotFoundException;
@@ -19,6 +20,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
+
 @RequiredArgsConstructor
 @Service
 public class UserService {
@@ -28,6 +31,8 @@ public class UserService {
     private final UserMapper userMapper;
 
     private final  PasswordEncoder passwordEncoder;
+
+    private final RefreshTokenService refreshTokenService;
 
     private static final String USER_NOT_FOUND_MSG = "Usuário não encontrado com e-mail: ";
 
@@ -59,11 +64,18 @@ public class UserService {
             throw new ResourceAlreadyExistsException(ValidationConstants.MSG_COD_VENDEDOR_IN_USE);
         }
 
+        UserRole previousRole = user.getRole();
+        String previousCodVendedor = user.getCodVendedor();
         try {
             userMapper.updateEntityFromUserReq(userReq, user);
             userRepository.save(user);
         } catch (Exception e) {
             throw new DatabaseOperationException("Falha ao atualizar usuário no banco de dados.", e);
+        }
+
+        // S-03: claims de cargo/codigo mudaram — sessoes antigas nao podem ser renovadas.
+        if (previousRole != user.getRole() || !Objects.equals(previousCodVendedor, user.getCodVendedor())) {
+            refreshTokenService.revokeAllByUser(user.getId());
         }
     }
 
@@ -80,6 +92,9 @@ public class UserService {
         } catch (Exception e) {
             throw new DatabaseOperationException("Falha ao atualizar a senha.", e);
         }
+
+        // S-03: troca de senha encerra todas as sessoes (refresh tokens) do usuario.
+        refreshTokenService.revokeAllByUser(user.getId());
     }
 
     @Transactional

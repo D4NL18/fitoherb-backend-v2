@@ -99,6 +99,13 @@ public class RefreshTokenService {
                 .ifPresent(token -> repository.revokeFamily(token.getFamilyId(), clock.instant()));
     }
 
+    /** S-03: encerra todas as sessoes do usuario (troca de senha, mudanca de cargo ou de codigo). */
+    @Transactional
+    public void revokeAllByUser(String userId) {
+        int revoked = repository.revokeAllByUser(userId, clock.instant());
+        log.info("Sessoes revogadas apos alteracao de credencial ou cargo: {}", revoked);
+    }
+
     /** Limpeza diaria de refresh tokens expirados ha mais de 7 dias. */
     @Scheduled(cron = "${auth.refresh.cleanup-cron:0 30 3 * * *}")
     @Transactional
