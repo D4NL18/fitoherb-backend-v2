@@ -49,10 +49,8 @@ public class AuthCookieService {
         add(response, access.build());
 
         var refresh = ResponseCookie.from(refreshCookieName(), refreshToken)
-                .httpOnly(true).secure(true).sameSite("Strict").path(REFRESH_PATH);
-        if (rememberMe) {
-            refresh.maxAge(refreshTtl);
-        }
+                .httpOnly(true).secure(true).sameSite("Strict").path(REFRESH_PATH)
+                .maxAge(refreshTtl);
         add(response, refresh.build());
     }
 

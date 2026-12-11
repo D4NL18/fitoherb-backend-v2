@@ -20,9 +20,9 @@ public final class AuthFixtures {
         return new AuthProperties(
                 ISSUER,
                 "fitoherb",
-                Duration.ofMinutes(15),
+                Duration.ofDays(30),
                 new AuthProperties.Jwt("", "", false, acceptLegacyHs256),
                 new AuthProperties.Cookie(cookieDomain, "fh_access", "fh_refresh"),
-                new AuthProperties.Refresh(Duration.ofDays(30), Duration.ofHours(12)));
+                new AuthProperties.Refresh(Duration.ofDays(30), Duration.ofDays(30)));
     }
 }

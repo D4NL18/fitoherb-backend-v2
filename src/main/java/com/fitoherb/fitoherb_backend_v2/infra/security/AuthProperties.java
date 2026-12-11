@@ -14,7 +14,7 @@ import java.time.Duration;
 public record AuthProperties(
         @DefaultValue("http://localhost:8080") String issuer,
         @DefaultValue("fitoherb") String audience,
-        @DefaultValue("15m") Duration accessTokenTtl,
+        @DefaultValue("30d") Duration accessTokenTtl,
         @DefaultValue Jwt jwt,
         @DefaultValue Cookie cookie,
         @DefaultValue Refresh refresh
@@ -52,7 +52,7 @@ public record AuthProperties(
      */
     public record Refresh(
             @DefaultValue("30d") Duration rememberMeTtl,
-            @DefaultValue("12h") Duration sessionTtl
+            @DefaultValue("30d") Duration sessionTtl
     ) {
     }
 }

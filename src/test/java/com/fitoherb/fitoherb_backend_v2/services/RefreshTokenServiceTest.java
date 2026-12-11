@@ -80,12 +80,12 @@ class RefreshTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Sem lembrar-me: familia expira em 12 h")
+    @DisplayName("Sem lembrar-me: familia tambem expira em 30 dias")
     void sessionWithoutRememberMeExpiresSooner() {
         service.issue(user, false);
         ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
         verify(repository).save(captor.capture());
-        assertEquals(NOW.plus(Duration.ofHours(12)), captor.getValue().getExpiresAt());
+        assertEquals(NOW.plus(Duration.ofDays(30)), captor.getValue().getExpiresAt());
         assertFalse(captor.getValue().isRememberMe());
     }
 

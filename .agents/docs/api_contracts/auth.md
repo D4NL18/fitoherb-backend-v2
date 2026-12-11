@@ -18,7 +18,7 @@
 | `name` | string | nome |
 | `role` | `ADMIN` \| `USER` \| `SELLER` | autorizar sempre pela claim `role`, nunca por authority herdada |
 | `cod_vendedor` | string | **só quando `role = SELLER`**; ausente nos demais |
-| `iat`, `exp` | number | `exp = iat + 15 min` |
+| `iat`, `exp` | number | `exp = iat + 30 dias` |
 
 - **Transição (esta release):** o backend aceita JWT HS256 antigo (issuer `auth-api`) ainda não expirado, via `Authorization: Bearer`. Desligável com `AUTH_ACCEPT_LEGACY_HS256=false`; só fica ativo se `JWT_SECRET` vier do ambiente, com ≥ 32 bytes e diferente do antigo valor padrão público (S-07). Consumidores novos aceitam **só RS256**.
 
@@ -40,7 +40,7 @@
 
 | Cookie | Valor | Atributos |
 |---|---|---|
-| `fh_access` (env `AUTH_COOKIE_NAME`; QA padrão `fh_access_qa`) | JWT da seção 1 | `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900; Domain=<AUTH_COOKIE_DOMAIN>` (vazio = host-only) |
+| `fh_access` (env `AUTH_COOKIE_NAME`; QA padrão `fh_access_qa`) | JWT da seção 1 | `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000; Domain=<AUTH_COOKIE_DOMAIN>` (vazio = host-only) |
 | `fh_refresh` (env `AUTH_REFRESH_COOKIE_NAME`; QA padrão `fh_refresh_qa`) | opaco, 32 bytes aleatórios base64url | **host-only da API**, `HttpOnly; Secure; SameSite=Strict; Path=/auth`. `Max-Age` 30 dias com `rememberMe`, senão cookie de sessão |
 
 - Autenticação nas demais rotas: cookie `fh_access`; nesta release também `Authorization: Bearer`.

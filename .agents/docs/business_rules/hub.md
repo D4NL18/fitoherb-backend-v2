@@ -15,7 +15,7 @@
 ## 2. Catálogo de Regras (P-500 a P-510)
 
 ### `P-500`: Token de acesso RS256
-- **Declaração:** O sistema DEVE emitir o token de acesso como JWT RS256 com `kid`, `iss` = `AUTH_ISSUER`, `aud` = `fitoherb`, `sub` = e-mail, `name`, `role`, e `cod_vendedor` **somente** quando o cargo for SELLER; validade de 15 minutos.
+- **Declaração:** O sistema DEVE emitir o token de acesso como JWT RS256 com `kid`, `iss` = `AUTH_ISSUER`, `aud` = `fitoherb`, `sub` = e-mail, `name`, `role`, e `cod_vendedor` **somente** quando o cargo for SELLER; validade de 30 dias (`auth.access-token-ttl=30d`).
 - **Exceção:** token com assinatura, emissor, audiência ou algoritmo diferentes, ou expirado → `401` `SESSION_INVALID`.
 - **Testes:** `TokenServiceTest`, `AuthSessionIntegrationTest.LoginTests`.
 
@@ -28,12 +28,12 @@
 - **Testes:** `TokenServiceTest.LegacyTests`.
 
 ### `P-503`: Cookies da sessão
-- **Declaração:** O login DEVE gravar `fh_access` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900; Domain=AUTH_COOKIE_DOMAIN` ou host-only) e `fh_refresh` (host-only, `HttpOnly; Secure; SameSite=Strict; Path=/auth`; 30 dias com lembrar-me, senão cookie de sessão) e apagar os cookies antigos. O filtro DEVE autenticar pelo `fh_access` e, nesta release, também por `Authorization: Bearer`. O cookie `fitoherb_jwt` NÃO DEVE mais autenticar. `LoginRes.token` permanece só nesta release (depreciado).
+- **Declaração:** O login DEVE gravar `fh_access` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000; Domain=AUTH_COOKIE_DOMAIN` ou host-only) e `fh_refresh` (host-only, `HttpOnly; Secure; SameSite=Strict; Path=/auth; Max-Age=2592000`, 30 dias) e apagar os cookies antigos. O filtro DEVE autenticar pelo `fh_access` e, nesta release, também por `Authorization: Bearer`. O cookie `fitoherb_jwt` NÃO DEVE mais autenticar. `LoginRes.token` permanece só nesta release (depreciado).
 - **Gate de release:** esta regra só entra em produção ou QA junto com a Fase 0 (`api.` e `api-qa.fitoherb.com.br` mapeados, chaves RS256 de prod e QA) e com a Fase 2 do frontend-v2, nunca sozinha. Com o cliente atual (cross-site em `*.run.app`), o `fh_refresh` não é enviado e a sessão cai a cada 15 min (ADR-006 §4.1).
 - **Testes:** `AuthCookieServiceTest`, `SecurityFilterTest`, `AuthSessionIntegrationTest.LoginTests`.
 
 ### `P-504`: Refresh rotativo de uso único
-- **Declaração:** O refresh DEVE ser um valor opaco de 32 bytes, gravado só como hash SHA-256, válido uma única vez. Cada uso revoga o atual e emite outro da mesma família, sem estender a expiração absoluta da família (30 dias com lembrar-me, 12 h sem). Reapresentar um refresh já usado DEVE revogar a família inteira.
+- **Declaração:** O refresh DEVE ser um valor opaco de 32 bytes, gravado só como hash SHA-256, válido uma única vez. Cada uso revoga o atual e emite outro da mesma família, sem estender a expiração absoluta da família (30 dias). Reapresentar um refresh já usado DEVE revogar a família inteira.
 - **Exceção:** `401` `"Sessão expirada ou inválida. Faça login novamente."` e cookies apagados.
 - **Testes:** `RefreshTokenServiceTest`, `AuthSessionIntegrationTest.RefreshTests`.
 

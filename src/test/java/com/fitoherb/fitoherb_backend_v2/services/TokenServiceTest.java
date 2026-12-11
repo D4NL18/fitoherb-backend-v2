@@ -68,7 +68,7 @@ class TokenServiceTest {
         }
 
         @Test
-        @DisplayName("P-500: claims iss, aud=fitoherb, sub, name, role, iat e exp = iat + 15 min")
+        @DisplayName("P-500: claims iss, aud=fitoherb, sub, name, role, iat e exp = iat + 30 dias")
         void claimsFollowContract() {
             DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
             assertEquals(ISSUER, jwt.getIssuer());
@@ -76,7 +76,7 @@ class TokenServiceTest {
             assertEquals("daniel@fitoherb.com", jwt.getSubject());
             assertEquals("Daniel", jwt.getClaim("name").asString());
             assertEquals("ADMIN", jwt.getClaim("role").asString());
-            assertEquals(Duration.ofMinutes(15),
+            assertEquals(Duration.ofDays(30),
                     Duration.between(jwt.getIssuedAtAsInstant(), jwt.getExpiresAtAsInstant()));
         }
 
@@ -150,7 +150,7 @@ class TokenServiceTest {
         @Test
         @DisplayName("P-500: RS256 expirado e rejeitado")
         void expiredRs256IsRejected() {
-            Clock past = Clock.fixed(Instant.now().minus(Duration.ofMinutes(20)), ZoneOffset.UTC);
+            Clock past = Clock.fixed(Instant.now().minus(Duration.ofDays(31)), ZoneOffset.UTC);
             String expired = new TokenService(KEYS, AuthFixtures.properties(), LEGACY_SECRET, past).generateToken(user);
             assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(expired));
         }

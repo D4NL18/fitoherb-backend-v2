@@ -72,16 +72,15 @@ class AuthCookieServiceTest {
     }
 
     @Test
-    @DisplayName("fh_refresh sem lembrar-me: cookie de sessao (sem Max-Age)")
+    @DisplayName("fh_refresh sem lembrar-me tambem persiste pelo refreshTtl (30 dias)")
     void refreshCookieSession() {
         AuthCookieService cookies = new AuthCookieService(AuthFixtures.properties());
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        cookies.writeSession(response, "jwt", "rt", false, Duration.ofMinutes(15), Duration.ofHours(12));
+        cookies.writeSession(response, "jwt", "rt", false, Duration.ofDays(30), Duration.ofDays(30));
 
         String refresh = find(response.getHeaders("Set-Cookie"), "fh_refresh");
-        assertFalse(refresh.contains("Max-Age"));
-        assertFalse(refresh.contains("Expires"));
+        assertTrue(refresh.contains("Max-Age=" + Duration.ofDays(30).toSeconds()));
     }
 
     @Test

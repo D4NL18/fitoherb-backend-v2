@@ -125,7 +125,7 @@ class AuthSessionIntegrationTest {
 
             String access = header(session.setCookies(), "fh_access");
             assertTrue(access.contains("Path=/"));
-            assertTrue(access.contains("Max-Age=900"));
+            assertTrue(access.contains("Max-Age=" + java.time.Duration.ofDays(30).toSeconds()));
             assertTrue(access.contains("HttpOnly"));
             assertTrue(access.contains("Secure"));
             assertTrue(access.contains("SameSite=Lax"));
@@ -163,8 +163,8 @@ class AuthSessionIntegrationTest {
                     .andExpect(status().isOk()).andReturn();
             Session session = session(result);
             assertTrue(result.getResponse().getContentAsString().contains(session.access()));
-            assertFalse(header(session.setCookies(), "fh_refresh").contains("Max-Age"),
-                    "sem lembrar-me o refresh e cookie de sessao");
+            assertTrue(header(session.setCookies(), "fh_refresh").contains("Max-Age=" + java.time.Duration.ofDays(30).toSeconds()),
+                    "refresh tambem persiste por 30 dias");
         }
 
         @Test
@@ -225,7 +225,7 @@ class AuthSessionIntegrationTest {
         @DisplayName("JWT expirado (cookie ou Bearer) nao renova a sessao")
         void expiredJwtDoesNotRefresh() throws Exception {
             User admin = userRepository.findByEmail(ADMIN).map(User.class::cast).orElseThrow();
-            Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
+            Clock past = Clock.fixed(Instant.now().minus(Duration.ofDays(31)), ZoneOffset.UTC);
             String expired = new TokenService(keyProvider, authProperties, "", past).generateToken(admin);
 
             mockMvc.perform(post("/auth/refresh").header(XRW, XHR).cookie(new Cookie("fh_access", expired)))
