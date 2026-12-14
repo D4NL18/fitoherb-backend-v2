@@ -44,6 +44,13 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private UserRole role;
 
+    /**
+     * Codigo do vendedor no ERP (P-508). Nullable; unicidade garantida por indice parcial
+     * {@code uk_users_cod_vendedor} criado em {@code DatabaseConstraintInitializer}.
+     */
+    @Column(name = "cod_vendedor", length = 20)
+    private String codVendedor;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
