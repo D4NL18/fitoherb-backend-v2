@@ -344,7 +344,7 @@ class AuthSessionIntegrationTest {
                     .andExpect(jsonPath("$.email").value(ADMIN))
                     .andExpect(jsonPath("$.role").value("ADMIN"))
                     .andExpect(jsonPath("$.codVendedor").isEmpty())
-                    .andExpect(jsonPath("$.servicos.length()").value(11));
+                    .andExpect(jsonPath("$.servicos.length()").value(12));
         }
 
         @Test
@@ -367,7 +367,7 @@ class AuthSessionIntegrationTest {
                     .andExpect(jsonPath("$.role").value("SELLER"))
                     .andExpect(jsonPath("$.codVendedor").value("V100"))
                     .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
-                            "ROTAS", "ALTERAR_SENHA", "CATALOGO", "VENDEDOR")));
+                            "ROTAS", "ALTERAR_SENHA", "CATALOGO", "LISTA_PRECOS", "VENDEDOR")));
         }
 
         @Test
