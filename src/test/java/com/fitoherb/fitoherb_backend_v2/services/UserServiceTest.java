@@ -8,6 +8,8 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceNotFoundException;
 import com.fitoherb.fitoherb_backend_v2.mappers.UserMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
+import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,6 +38,7 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private UserMapper userMapper;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService userService;
@@ -182,6 +185,80 @@ class UserServiceTest {
             when(userRepository.findByEmail(hugeEmail)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class, () -> userService.deleteUserByEmail(hugeEmail));
+        }
+    }
+
+    @Nested
+    @DisplayName("P-508: codigo do vendedor unico")
+    class CodVendedorTests {
+
+        @Test
+        @DisplayName("Rejeita com 409 quando outro usuario ja usa o codigo do vendedor")
+        void updateRejectsDuplicatedCodVendedor() {
+            userEntity.setId("user-1");
+            UserReq req = new UserReq();
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(true);
+
+            assertThrows(ResourceAlreadyExistsException.class, () -> userService.updateUserByEmail("daniel@fitoherb.com", req));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Aceita manter o proprio codigo do vendedor")
+        void updateAcceptsOwnCodVendedor() {
+            userEntity.setId("user-1");
+            UserReq req = new UserReq();
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(false);
+
+            assertDoesNotThrow(() -> userService.updateUserByEmail("daniel@fitoherb.com", req));
+            verify(userRepository).save(userEntity);
+        }
+    }
+
+    @Nested
+    @DisplayName("S-03: troca de senha e de cargo encerram as sessoes")
+    class SessionRevocationTests {
+
+        @Test
+        @DisplayName("Troca de senha revoga todos os refresh tokens do usuario")
+        void passwordChangeRevokesSessions() {
+            userEntity.setId("user-1");
+            PasswordUpdateReq req = new PasswordUpdateReq();
+            req.setPassword("Nova@Senha123");
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+            when(passwordEncoder.encode(anyString())).thenReturn("hash");
+
+            userService.updatePasswordByEmail("daniel@fitoherb.com", req);
+
+            verify(refreshTokenService).revokeAllByUser("user-1");
+        }
+
+        @Test
+        @DisplayName("Mudanca de cargo revoga as sessoes; editar so o nome nao")
+        void roleChangeRevokesSessions() {
+            userEntity.setId("user-1");
+            userEntity.setRole(UserRole.USER);
+            when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
+
+            UserReq sameRole = new UserReq();
+            sameRole.setName("Outro Nome");
+            sameRole.setRole(UserRole.USER);
+            userService.updateUserByEmail("daniel@fitoherb.com", sameRole);
+            verify(refreshTokenService, never()).revokeAllByUser(anyString());
+
+            doAnswer(inv -> { userEntity.setRole(UserRole.ADMIN); return null; })
+                    .when(userMapper).updateEntityFromUserReq(any(), any());
+            UserReq promoted = new UserReq();
+            promoted.setName("Outro Nome");
+            promoted.setRole(UserRole.ADMIN);
+            userService.updateUserByEmail("daniel@fitoherb.com", promoted);
+            verify(refreshTokenService).revokeAllByUser("user-1");
         }
     }
 }

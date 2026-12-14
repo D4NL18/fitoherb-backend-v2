@@ -11,7 +11,8 @@ A tabela `users` é crítica, exigindo atenção redobrada na proteção da colu
 - **`email`** (`VARCHAR`, Único, Non-Null): E-mail do usuário. Funciona como *username* e chave natural (única).
 - **`name`** (`VARCHAR`, Non-Null): Nome completo do usuário.
 - **`password`** (`VARCHAR`, Non-Null): Hash da senha. *Nunca expor no retorno do banco*.
-- **`role`** (`TINYINT/VARCHAR`, Non-Null): Enum (UserRole) mapeado para banco indicando os privilégios de acesso (`ADMIN`, `USER`).
+- **`role`** (`TINYINT/VARCHAR`, Non-Null): Enum (UserRole) mapeado para banco indicando os privilégios de acesso (`ADMIN`, `USER`, `SELLER`).
+- **`cod_vendedor`** (`VARCHAR(20)`, nullable, único quando preenchido): código do vendedor no ERP. Detalhes em `users.md`.
 
 ## Auditoria e Segurança
 - Histórico mantido através de `created_at`, `updated_at`, `created_by`, `updated_by`.
