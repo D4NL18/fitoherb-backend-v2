@@ -18,6 +18,8 @@ public enum HubService {
     CATALOGO,
     /** catalogo.: anteriores, futuros e definir edicao ativa. */
     CATALOGO_ADMIN,
+    /** catalogo.: Lista de Precos do mes (/menu/lista-precos). */
+    LISTA_PRECOS,
     /** vendedor.fitoherb.com.br. */
     VENDEDOR
 }

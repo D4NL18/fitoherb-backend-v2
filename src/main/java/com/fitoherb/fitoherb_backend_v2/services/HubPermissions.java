@@ -25,7 +25,7 @@ public final class HubPermissions {
     static {
         MATRIZ.put(UserRole.ADMIN, EnumSet.allOf(HubService.class));
         MATRIZ.put(UserRole.USER, EnumSet.of(PRODUTOS, CATEGORIAS, FORNECEDORES, BANNERS, ALTERAR_SENHA, CATALOGO));
-        MATRIZ.put(UserRole.SELLER, EnumSet.of(ROTAS, ALTERAR_SENHA, CATALOGO, VENDEDOR));
+        MATRIZ.put(UserRole.SELLER, EnumSet.of(ROTAS, ALTERAR_SENHA, CATALOGO, LISTA_PRECOS, VENDEDOR));
     }
 
     private HubPermissions() {

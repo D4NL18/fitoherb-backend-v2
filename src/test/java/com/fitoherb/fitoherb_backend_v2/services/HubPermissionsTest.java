@@ -32,7 +32,7 @@ class HubPermissionsTest {
     @Test
     @DisplayName("SELLER: Rotas, Alterar Senha, Catalogo (mes atual) e Area do Vendedor")
     void sellerServices() {
-        assertEquals(List.of(ROTAS, ALTERAR_SENHA, CATALOGO, VENDEDOR),
+        assertEquals(List.of(ROTAS, ALTERAR_SENHA, CATALOGO, LISTA_PRECOS, VENDEDOR),
                 HubPermissions.servicosPara(UserRole.SELLER));
     }
 
@@ -57,7 +57,7 @@ class HubPermissionsTest {
     @DisplayName("IDs estaveis do contrato")
     void stableIds() {
         assertEquals(List.of("PRODUTOS", "CATEGORIAS", "FORNECEDORES", "BANNERS", "USUARIOS", "ROTAS",
-                        "ALTERAR_SENHA", "DASHBOARD", "CATALOGO", "CATALOGO_ADMIN", "VENDEDOR"),
+                        "ALTERAR_SENHA", "DASHBOARD", "CATALOGO", "CATALOGO_ADMIN", "LISTA_PRECOS", "VENDEDOR"),
                 Arrays.stream(HubService.values()).map(Enum::name).toList());
     }
 
