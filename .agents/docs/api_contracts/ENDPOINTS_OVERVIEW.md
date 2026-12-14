@@ -20,101 +20,16 @@
 
 ## 1. Auth (`/auth`)
 
-### `POST /auth/login` 🔓
+> Sessão do hub por cookies `fh_access` (JWT RS256, 15 min) e `fh_refresh` (rotativo). Contrato completo em `api_contracts/auth.md` (ADR-006).
 
-Autentica o usuário e retorna o JWT. Define cookies `fitoherb_jwt` (HttpOnly) e `fitoherb_user_email`.
-
-**Request Body:**
-```json
-{
-  "email": "admin@fitoherb.com.br",
-  "password": "MinhaSenh@123",
-  "rememberMe": true
-}
-```
-
-| Campo | Tipo | Obrigatório | Descrição |
-|-------|------|-------------|-----------|
-| `email` | string | ✅ | E-mail cadastrado |
-| `password` | string | ✅ | Senha do usuário |
-| `rememberMe` | boolean | ❌ | Se `true`, cookie dura 30 dias; senão, sessão |
-
-**Response `200 OK`:**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-}
-```
-
-**Erros:**
-
-| Status | Descrição | Exemplo |
-|--------|-----------|---------|
-| `400` | Validação falhou | `{"status":"BAD_REQUEST","message":"Validation failed...","errors":{"email":"must be a well-formed email address"}}` |
-| `401` | Credenciais inválidas | `{"status":"UNAUTHORIZED","message":"E-mail or password invalid."}` |
-
----
-
-### `POST /auth/register` 🛡️ Admin
-
-Registra um novo usuário. A senha é gerada automaticamente e enviada por e-mail.
-
-**Request Body:**
-```json
-{
-  "email": "novo.usuario@fitoherb.com.br",
-  "name": "Daniel Marinho",
-  "role": "USER"
-}
-```
-
-| Campo | Tipo | Obrigatório | Valores |
-|-------|------|-------------|---------|
-| `email` | string | ✅ | E-mail válido |
-| `name` | string | ✅ | Nome completo |
-| `role` | string enum | ✅ | `ADMIN` \| `USER` |
-
-**Response `201 Created`:**
-```
-HTTP/1.1 201 Created
-Location: /auth/register/{id}
-```
-(sem body)
-
-**Erros:**
-
-| Status | Descrição |
-|--------|-----------|
-| `400` | Validação de campos |
-| `409` | E-mail já cadastrado |
-| `500` | Falha ao salvar no banco |
-
----
-
-### `POST /auth/refresh` 🔓
-
-Renova o token JWT. Aceita token via cookie `fitoherb_jwt` ou header `Authorization`.
-
-**Response `200 OK`:**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-}
-```
-
-**Erros:**
-
-| Status | Descrição |
-|--------|-----------|
-| `400` | Nenhum token encontrado no cookie nem no header |
-
----
-
-### `POST /auth/logout` 🔓
-
-Limpa os cookies de autenticação.
-
-**Response `200 OK`:** (sem body)
+| Método e caminho | Acesso | Resumo |
+|---|---|---|
+| `POST /auth/login` 🔓 | público | grava `fh_access` + `fh_refresh`; corpo `{"token"}` depreciado |
+| `POST /auth/refresh` 🍪 | cookie `fh_refresh` | rotaciona os cookies; reuso → 401 e família revogada |
+| `POST /auth/logout` 🍪 | — | revoga o refresh e apaga cookies novos e antigos |
+| `GET /auth/me` 🔑 | `fh_access` | `{name,email,role,codVendedor,servicos[]}` |
+| `POST /auth/register` 🛡️ Admin | ADMIN | `role` `ADMIN`\|`USER`\|`SELLER`; `codVendedor` obrigatório só para SELLER |
+| `GET /.well-known/jwks.json` 🔓 | público | chave pública RS256 |
 
 ---
 

@@ -8,6 +8,7 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.mappers.AuthMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,6 @@ public class AuthorizationService implements UserDetailsService {
 
     private final UserRepository userRepository;
     private final AuthMapper authMapper;
-    private final TokenService tokenService;
     private final MailService mailService;
 
     private final ObjectProvider<AuthenticationManager> authManagerProvider;
@@ -81,6 +81,19 @@ public class AuthorizationService implements UserDetailsService {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_USER"));
     }
 
+    /**
+     * S-01/S-02: true quando o usuario da sessao e o dono do e-mail informado.
+     * Credencial de servico (principal String) e anonimo nunca sao "self".
+     */
+    public boolean isSelf(String email) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (email == null || authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        return authentication.getPrincipal() instanceof User user && email.equals(user.getEmail());
+    }
+
     public boolean isAdminOrSeller() {
         return isAdmin() || isSeller();
     }
@@ -89,33 +102,29 @@ public class AuthorizationService implements UserDetailsService {
         return isAdmin() || isUser();
     }
 
-    public String refreshToken(String expiredToken) {
-        String email = tokenService.validateAndGetSubjectEvenIfExpired(expiredToken);
-
-        User user = (User) userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
-
-        return tokenService.generateToken(user);
-    }
-
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado com e-mail: " + email));
     }
 
-    public String login(LoginReq loginReq) {
+    /** Confere e-mail e senha e devolve o Usuario autenticado (a emissao de tokens fica no AuthSessionService). */
+    public User authenticate(LoginReq loginReq) {
         var usernamePassword = new UsernamePasswordAuthenticationToken(loginReq.getEmail(), loginReq.getPassword());
 
         var auth = this.authManagerProvider.getObject().authenticate(usernamePassword);
 
-        return tokenService.generateToken((User) auth.getPrincipal());
+        return (User) auth.getPrincipal();
     }
 
     @Transactional
     public User register(RegisterReq registerReq) {
         if (this.userRepository.findByEmail(registerReq.getEmail()).isPresent()) {
             throw new ResourceAlreadyExistsException("E-mail já está em uso");
+        }
+
+        if (registerReq.getCodVendedor() != null && this.userRepository.existsByCodVendedor(registerReq.getCodVendedor())) {
+            throw new ResourceAlreadyExistsException(ValidationConstants.MSG_COD_VENDEDOR_IN_USE);
         }
 
         String rawPassword = generateSecurePassword();

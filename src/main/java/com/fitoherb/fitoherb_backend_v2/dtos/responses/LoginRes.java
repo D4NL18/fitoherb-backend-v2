@@ -13,7 +13,12 @@ import lombok.Setter;
 @Schema(description = "Response object containing the authentication token")
 public class LoginRes {
 
-    @Schema(description = "Bearer JWT token to be used in the Authorization header for authenticated requests",
-            example = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
+    /**
+     * @deprecated a sessao trafega no cookie HttpOnly fh_access. O token no corpo existe so nesta
+     * release de transicao e sera removido na proxima (P-503).
+     */
+    @Deprecated(since = "hub-por-cargo", forRemoval = true)
+    @Schema(description = "DEPRECIADO: use o cookie HttpOnly fh_access. Mantido só nesta release de transição.",
+            example = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiJ9...", deprecated = true)
     private String token;
 }

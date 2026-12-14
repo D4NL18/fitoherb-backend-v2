@@ -7,6 +7,7 @@ import com.fitoherb.fitoherb_backend_v2.exceptions.DatabaseOperationException;
 import com.fitoherb.fitoherb_backend_v2.exceptions.ResourceAlreadyExistsException;
 import com.fitoherb.fitoherb_backend_v2.mappers.AuthMapper;
 import com.fitoherb.fitoherb_backend_v2.repositories.UserRepository;
+import com.fitoherb.fitoherb_backend_v2.enums.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -38,7 +39,6 @@ class AuthorizationServiceTest {
 
     @Mock private UserRepository userRepository;
     @Mock private AuthMapper authMapper;
-    @Mock private TokenService tokenService;
     @Mock private MailService mailService;
     @Mock private ObjectProvider<AuthenticationManager> authManagerProvider;
     @Mock private ObjectProvider<PasswordEncoder> passwordEncoderProvider;
@@ -54,7 +54,6 @@ class AuthorizationServiceTest {
         authorizationService = new AuthorizationService(
                 userRepository,
                 authMapper,
-                tokenService,
                 mailService,
                 authManagerProvider,
                 passwordEncoderProvider
@@ -150,12 +149,10 @@ class AuthorizationServiceTest {
             Authentication auth = mock(Authentication.class);
             when(auth.getPrincipal()).thenReturn(user);
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
-            when(tokenService.generateToken(user)).thenReturn("jwt_token");
 
-            String token = authorizationService.login(req);
+            User authenticated = authorizationService.authenticate(req);
 
-            assertEquals("jwt_token", token);
-            verify(tokenService).generateToken(user);
+            assertSame(user, authenticated);
         }
 
         @Test
@@ -284,6 +281,70 @@ class AuthorizationServiceTest {
                 authorizationService.register(req);
             }
             verify(passwordEncoder, times(100)).encode(anyString());
+        }
+    }
+
+    @Nested
+    @DisplayName("P-508: codigo do vendedor no registro")
+    class RegisterCodVendedorTests {
+
+        @Test
+        @DisplayName("Rejeita com 409 quando o codigo do vendedor ja esta em uso")
+        void registerRejectsDuplicatedCodVendedor() {
+            RegisterReq req = new RegisterReq();
+            req.setEmail("seller@fitoherb.com");
+            req.setName("Seller");
+            req.setRole(UserRole.SELLER);
+            req.setCodVendedor("V100");
+
+            when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.empty());
+            when(userRepository.existsByCodVendedor("V100")).thenReturn(true);
+
+            assertThrows(ResourceAlreadyExistsException.class, () -> authorizationService.register(req));
+            verify(userRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("S-01/S-02: isSelf — o proprio usuario da sessao")
+    class IsSelfTests {
+
+        @org.junit.jupiter.api.AfterEach
+        void clear() {
+            SecurityContextHolder.clearContext();
+        }
+
+        private void authenticate(Object principal) {
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+        }
+
+        @Test
+        @DisplayName("Usuario da sessao e o dono do e-mail")
+        void trueForOwnEmail() {
+            User user = new User("user@fitoherb.com", "h", "User", UserRole.USER);
+            authenticate(user);
+            assertTrue(authorizationService.isSelf("user@fitoherb.com"));
+        }
+
+        @Test
+        @DisplayName("E-mail de outro usuario")
+        void falseForOtherEmail() {
+            authenticate(new User("user@fitoherb.com", "h", "User", UserRole.USER));
+            assertFalse(authorizationService.isSelf("admin@fitoherb.com"));
+            assertFalse(authorizationService.isSelf(null));
+        }
+
+        @Test
+        @DisplayName("Credencial de servico (principal String) e anonimo nunca sao 'self'")
+        void falseForNonUserPrincipal() {
+            authenticate("api-key:rotas");
+            assertFalse(authorizationService.isSelf("api-key:rotas"));
+            SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                    "k", "anonymousUser", java.util.List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+            assertFalse(authorizationService.isSelf("anonymousUser"));
+            SecurityContextHolder.clearContext();
+            assertFalse(authorizationService.isSelf("user@fitoherb.com"));
         }
     }
 }
