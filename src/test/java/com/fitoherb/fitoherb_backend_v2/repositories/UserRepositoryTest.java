@@ -58,7 +58,7 @@ class UserRepositoryTest {
         u2.setEmail("maria.silva@test.com");
         u2.setPassword("pass123");
 
-        u2.setRole(UserRole.USER);
+        u2.setRole(UserRole.USUARIO);
 
         User u3 = new User();
         u3.setName("João Sousa");

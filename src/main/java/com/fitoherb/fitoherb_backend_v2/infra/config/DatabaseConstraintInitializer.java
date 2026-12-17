@@ -24,7 +24,7 @@ public class DatabaseConstraintInitializer implements ApplicationRunner {
             "CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor ON public.users (cod_vendedor) WHERE cod_vendedor IS NOT NULL",
             // S-05: unicidade sem diferenciar maiusculas (a aplicacao ja grava em maiusculas)
             "CREATE UNIQUE INDEX IF NOT EXISTS uk_users_cod_vendedor_upper ON public.users (UPPER(cod_vendedor)) WHERE cod_vendedor IS NOT NULL",
-            // role e ordinal (SELLER = 2). NOT VALID: nao reprocessa linhas antigas, so barra gravacoes novas.
+            // role e ordinal (VENDEDOR = 2). NOT VALID: nao reprocessa linhas antigas, so barra gravacoes novas.
             "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_cod_vendedor_role_check') THEN "
                     + "ALTER TABLE public.users ADD CONSTRAINT users_cod_vendedor_role_check "
                     + "CHECK (cod_vendedor IS NULL OR role = 2) NOT VALID; END IF; END $$"
@@ -45,7 +45,7 @@ public class DatabaseConstraintInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             jdbcTemplate.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
-            jdbcTemplate.execute("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role >= 0 AND role <= 2)");
+            jdbcTemplate.execute("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role >= 0 AND role <= 3)");
             log.info("Restrição de verificação 'users_role_check' atualizada com sucesso no banco de dados.");
         } catch (Exception e) {
             log.warn("Não foi possível atualizar a restrição users_role_check: {}", e.getMessage());

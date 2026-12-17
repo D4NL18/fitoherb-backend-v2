@@ -25,7 +25,7 @@ public class UserRes {
     @Schema(description = "User's access role in the system", example = "ADMIN")
     private UserRole role;
 
-    @Schema(description = "Código do vendedor no ERP (só SELLER)", example = "V0123", nullable = true)
+    @Schema(description = "Código do vendedor no ERP (só VENDEDOR)", example = "V0123", nullable = true)
     private String codVendedor;
 
     @Schema(description = "Formatted timestamp of account creation", example = "12-04-2026 14:30:00")

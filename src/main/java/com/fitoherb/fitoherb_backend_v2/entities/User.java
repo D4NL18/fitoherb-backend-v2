@@ -75,8 +75,9 @@ public class User implements UserDetails {
     }
 
 
-    private static final String ROLE_USER = "ROLE_USER";
-    private static final String ROLE_SELLER = "ROLE_SELLER";
+    private static final String ROLE_USUARIO = "ROLE_USUARIO";
+    private static final String ROLE_VENDEDOR = "ROLE_VENDEDOR";
+    private static final String ROLE_GERENTE = "ROLE_GERENTE";
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
 
     @Override
@@ -84,13 +85,15 @@ public class User implements UserDetails {
         if (this.role == UserRole.ADMIN) {
             return List.of(
                     new SimpleGrantedAuthority(ROLE_ADMIN),
-                    new SimpleGrantedAuthority(ROLE_USER),
-                    new SimpleGrantedAuthority(ROLE_SELLER)
+                    new SimpleGrantedAuthority(ROLE_USUARIO),
+                    new SimpleGrantedAuthority(ROLE_VENDEDOR)
             );
-        } else if (this.role == UserRole.SELLER) {
-            return List.of(new SimpleGrantedAuthority(ROLE_SELLER));
+        } else if (this.role == UserRole.VENDEDOR) {
+            return List.of(new SimpleGrantedAuthority(ROLE_VENDEDOR));
+        } else if (this.role == UserRole.GERENTE) {
+            return List.of(new SimpleGrantedAuthority(ROLE_GERENTE));
         } else {
-            return List.of(new SimpleGrantedAuthority(ROLE_USER));
+            return List.of(new SimpleGrantedAuthority(ROLE_USUARIO));
         }
     }
 

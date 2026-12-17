@@ -81,22 +81,23 @@ class TokenServiceTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = UserRole.class, names = {"ADMIN", "USER"})
-        @DisplayName("P-500: cod_vendedor ausente fora de SELLER")
+        @EnumSource(value = UserRole.class, names = {"ADMIN", "USUARIO", "GERENTE"})
+        @DisplayName("P-500: cod_vendedor ausente fora de VENDEDOR")
         void codVendedorAbsentForNonSeller(UserRole role) {
             user.setRole(role);
             user.setCodVendedor("V1");
             DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
+            assertEquals(role.name(), jwt.getClaim("role").asString());
             assertTrue(jwt.getClaim("cod_vendedor").isMissing());
         }
 
         @Test
-        @DisplayName("P-500: cod_vendedor presente para SELLER")
+        @DisplayName("P-500: cod_vendedor presente para VENDEDOR")
         void codVendedorPresentForSeller() {
-            user.setRole(UserRole.SELLER);
+            user.setRole(UserRole.VENDEDOR);
             user.setCodVendedor("V0123");
             DecodedJWT jwt = JWT.decode(tokenService.generateToken(user));
-            assertEquals("SELLER", jwt.getClaim("role").asString());
+            assertEquals("VENDEDOR", jwt.getClaim("role").asString());
             assertEquals("V0123", jwt.getClaim("cod_vendedor").asString());
         }
 
@@ -142,7 +143,7 @@ class TokenServiceTest {
         void tamperedPayload() {
             String token = tokenService.generateToken(user);
             String[] parts = token.split("\\.");
-            String payload = new String(Base64.getUrlDecoder().decode(parts[1])).replace("ADMIN", "USER");
+            String payload = new String(Base64.getUrlDecoder().decode(parts[1])).replace("ADMIN", "USUARIO");
             String tampered = parts[0] + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes()) + "." + parts[2];
             assertThrows(InvalidTokenException.class, () -> tokenService.validateToken(tampered));
         }

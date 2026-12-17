@@ -23,17 +23,26 @@ class HubPermissionsTest {
     }
 
     @Test
-    @DisplayName("USER: CRUDs existentes sem Usuarios, Alterar Senha e Catalogo (mes atual)")
+    @DisplayName("USUARIO: CRUDs existentes sem Usuarios, Alterar Senha e Catalogo (mes atual)")
     void userServices() {
         assertEquals(List.of(PRODUTOS, CATEGORIAS, FORNECEDORES, BANNERS, ALTERAR_SENHA, CATALOGO),
-                HubPermissions.servicosPara(UserRole.USER));
+                HubPermissions.servicosPara(UserRole.USUARIO));
     }
 
     @Test
-    @DisplayName("SELLER: Rotas, Alterar Senha, Catalogo (mes atual) e Area do Vendedor")
+    @DisplayName("VENDEDOR: Rotas, Alterar Senha, Catalogo (mes atual) e Area do Vendedor")
     void sellerServices() {
         assertEquals(List.of(ROTAS, ALTERAR_SENHA, CATALOGO, LISTA_PRECOS, VENDEDOR),
-                HubPermissions.servicosPara(UserRole.SELLER));
+                HubPermissions.servicosPara(UserRole.VENDEDOR));
+    }
+
+    @Test
+    @DisplayName("GERENTE: role vazia por enquanto, sem nenhum servico permitido")
+    void gerenteHasNoServices() {
+        assertTrue(HubPermissions.servicosPara(UserRole.GERENTE).isEmpty());
+        for (HubService service : HubService.values()) {
+            assertFalse(HubPermissions.permite(UserRole.GERENTE, service), service.name());
+        }
     }
 
     @Test
@@ -41,8 +50,9 @@ class HubPermissionsTest {
     void adminOnlyServices() {
         for (HubService service : List.of(DASHBOARD, USUARIOS, CATALOGO_ADMIN)) {
             assertTrue(HubPermissions.permite(UserRole.ADMIN, service));
-            assertFalse(HubPermissions.permite(UserRole.USER, service), service.name());
-            assertFalse(HubPermissions.permite(UserRole.SELLER, service), service.name());
+            assertFalse(HubPermissions.permite(UserRole.USUARIO, service), service.name());
+            assertFalse(HubPermissions.permite(UserRole.VENDEDOR, service), service.name());
+            assertFalse(HubPermissions.permite(UserRole.GERENTE, service), service.name());
         }
     }
 
@@ -64,6 +74,6 @@ class HubPermissionsTest {
     @Test
     @DisplayName("A lista devolvida e imutavel")
     void immutable() {
-        assertThrows(UnsupportedOperationException.class, () -> HubPermissions.servicosPara(UserRole.USER).add(DASHBOARD));
+        assertThrows(UnsupportedOperationException.class, () -> HubPermissions.servicosPara(UserRole.USUARIO).add(DASHBOARD));
     }
 }

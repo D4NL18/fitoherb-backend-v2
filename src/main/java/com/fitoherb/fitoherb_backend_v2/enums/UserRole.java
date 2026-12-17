@@ -4,9 +4,11 @@ public enum UserRole {
 
     ADMIN("admin"),
 
-    USER("user"),
+    USUARIO("usuario"),
 
-    SELLER("seller");
+    VENDEDOR("vendedor"),
+
+    GERENTE("gerente");
 
     private final String role;
 

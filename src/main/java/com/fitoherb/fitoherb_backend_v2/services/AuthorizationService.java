@@ -66,7 +66,7 @@ public class AuthorizationService implements UserDetailsService {
         }
 
         return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SELLER"));
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_VENDEDOR"));
     }
 
     public boolean isUser() {
@@ -78,7 +78,7 @@ public class AuthorizationService implements UserDetailsService {
         }
 
         return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_USER"));
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_USUARIO"));
     }
 
     /**
