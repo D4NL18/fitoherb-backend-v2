@@ -56,8 +56,8 @@ class ErpProductControllerTest {
     class SearchTests {
 
         @Test
-        @WithMockUser(roles = "USER")
-        @DisplayName("P-407: ROLE_USER deve buscar catálogo ERP com envelope data/meta")
+        @WithMockUser(roles = "USUARIO")
+        @DisplayName("P-407: ROLE_USUARIO deve buscar catálogo ERP com envelope data/meta")
         void searchAllowedForUser() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(true);
             ErpCatalogItemRes item = ErpCatalogItemRes.builder()
@@ -77,8 +77,8 @@ class ErpProductControllerTest {
         }
 
         @Test
-        @WithMockUser(roles = "SELLER")
-        @DisplayName("P-408: ROLE_SELLER deve receber 403 Forbidden")
+        @WithMockUser(roles = "VENDEDOR")
+        @DisplayName("P-408: ROLE_VENDEDOR deve receber 403 Forbidden")
         void searchForbiddenForSeller() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(false);
 
@@ -109,8 +109,8 @@ class ErpProductControllerTest {
     class CurationTests {
 
         @Test
-        @WithMockUser(roles = "USER")
-        @DisplayName("P-413: ROLE_USER e ROLE_ADMIN podem listar pendências de curadoria rápida")
+        @WithMockUser(roles = "USUARIO")
+        @DisplayName("P-413: ROLE_USUARIO e ROLE_ADMIN podem listar pendências de curadoria rápida")
         void curationPendingAllowedForUser() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(true);
             QuickCurationPendingItemRes item = QuickCurationPendingItemRes.builder()
@@ -129,8 +129,8 @@ class ErpProductControllerTest {
         }
 
         @Test
-        @WithMockUser(roles = "SELLER")
-        @DisplayName("P-413: ROLE_SELLER deve receber 403 Forbidden em curation-pending")
+        @WithMockUser(roles = "VENDEDOR")
+        @DisplayName("P-413: ROLE_VENDEDOR deve receber 403 Forbidden em curation-pending")
         void curationPendingForbiddenForSeller() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(false);
 
@@ -151,7 +151,7 @@ class ErpProductControllerTest {
         }
 
         @Test
-        @WithMockUser(roles = "USER")
+        @WithMockUser(roles = "USUARIO")
         @DisplayName("P-413: POST /erp-products/curation-pending/{slug}/ignore deve ocultar e gravar IGNORED")
         void ignoreSuccessForValidSlug() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(true);
@@ -231,8 +231,8 @@ class ErpProductControllerTest {
         }
 
         @Test
-        @WithMockUser(roles = "USER")
-        @DisplayName("P-410: ROLE_USER sem token scheduler deve receber 403 em /sync/daily")
+        @WithMockUser(roles = "USUARIO")
+        @DisplayName("P-410: ROLE_USUARIO sem token scheduler deve receber 403 em /sync/daily")
         void dailySyncForbiddenForUserRole() throws Exception {
             when(authorizationService.isAdmin()).thenReturn(false);
 
@@ -278,8 +278,8 @@ class ErpProductControllerTest {
         }
 
         @Test
-        @WithMockUser(roles = "USER")
-        @DisplayName("POST /erp-products/sync é restrito a ROLE_ADMIN (ROLE_USER recebe 403)")
+        @WithMockUser(roles = "USUARIO")
+        @DisplayName("POST /erp-products/sync é restrito a ROLE_ADMIN (ROLE_USUARIO recebe 403)")
         void syncCacheForbiddenForUserRole() throws Exception {
             when(authorizationService.isAdmin()).thenReturn(false);
 

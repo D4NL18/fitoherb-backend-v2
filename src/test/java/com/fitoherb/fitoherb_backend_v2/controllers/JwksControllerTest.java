@@ -62,7 +62,7 @@ class JwksControllerTest {
 
         User user = new User();
         user.setEmail("seller@fitoherb.com");
-        user.setRole(UserRole.SELLER);
+        user.setRole(UserRole.VENDEDOR);
         user.setCodVendedor("V7");
         String token = new TokenService(keys, AuthFixtures.properties(), "", Clock.systemUTC()).generateToken(user);
 

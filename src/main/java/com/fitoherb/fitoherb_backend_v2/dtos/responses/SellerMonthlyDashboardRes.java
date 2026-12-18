@@ -1,0 +1,17 @@
+package com.fitoherb.fitoherb_backend_v2.dtos.responses;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SellerMonthlyDashboardRes {
+    private String sellerCode;
+    private String sellerName;
+    private boolean hasIndividualDashboard;
+    private String payloadJson;
+}

@@ -56,7 +56,7 @@ public class AuthSessionService {
         if (!(authentication.getPrincipal() instanceof User user)) {
             throw new UnauthorizedAccessException("Disponível apenas para sessões de usuário.");
         }
-        String codVendedor = user.getRole() == UserRole.SELLER ? user.getCodVendedor() : null;
+        String codVendedor = user.getRole() == UserRole.VENDEDOR ? user.getCodVendedor() : null;
         return new MeRes(user.getName(), user.getEmail(), user.getRole(), codVendedor,
                 HubPermissions.servicosPara(user.getRole()));
     }

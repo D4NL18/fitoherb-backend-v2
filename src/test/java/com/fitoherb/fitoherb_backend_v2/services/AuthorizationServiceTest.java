@@ -206,6 +206,57 @@ class AuthorizationServiceTest {
             doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_ADMIN")))
                     .when(authentication).getAuthorities();
             assertTrue(authorizationService.isAdmin());
+            assertTrue(authorizationService.isAdminOrManager());
+            assertTrue(authorizationService.isAdminOrSeller());
+            assertTrue(authorizationService.isAdminOrUser());
+        }
+
+        @Test
+        @DisplayName("USUARIO tem acesso via isUser() e isAdminOrUser(), mas nao isAdmin() nem isAdminOrSeller()")
+        void usuarioRoleChecks() {
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.isAuthenticated()).thenReturn(true);
+            doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_USUARIO")))
+                    .when(authentication).getAuthorities();
+            assertTrue(authorizationService.isUser());
+            assertTrue(authorizationService.isAdminOrUser());
+            assertFalse(authorizationService.isAdmin());
+            assertFalse(authorizationService.isSeller());
+            assertFalse(authorizationService.isManager());
+            assertFalse(authorizationService.isAdminOrManager());
+            assertFalse(authorizationService.isAdminOrSeller());
+        }
+
+        @Test
+        @DisplayName("VENDEDOR tem acesso via isSeller() e isAdminOrSeller(), mas nao isAdmin() nem isAdminOrUser()")
+        void vendedorRoleChecks() {
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.isAuthenticated()).thenReturn(true);
+            doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_VENDEDOR")))
+                    .when(authentication).getAuthorities();
+            assertTrue(authorizationService.isSeller());
+            assertTrue(authorizationService.isAdminOrSeller());
+            assertFalse(authorizationService.isAdmin());
+            assertFalse(authorizationService.isUser());
+            assertFalse(authorizationService.isManager());
+            assertFalse(authorizationService.isAdminOrManager());
+            assertFalse(authorizationService.isAdminOrUser());
+        }
+
+        @Test
+        @DisplayName("GERENTE tem acesso via isManager(), isAdminOrManager() e isAdminOrSeller(), mas nao isAdmin(), isUser(), isSeller() nem isAdminOrUser()")
+        void gerenteRoleChecks() {
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.isAuthenticated()).thenReturn(true);
+            doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_GERENTE")))
+                    .when(authentication).getAuthorities();
+            assertTrue(authorizationService.isManager());
+            assertTrue(authorizationService.isAdminOrManager());
+            assertTrue(authorizationService.isAdminOrSeller());
+            assertFalse(authorizationService.isAdmin());
+            assertFalse(authorizationService.isUser());
+            assertFalse(authorizationService.isSeller());
+            assertFalse(authorizationService.isAdminOrUser());
         }
     }
 
@@ -294,7 +345,7 @@ class AuthorizationServiceTest {
             RegisterReq req = new RegisterReq();
             req.setEmail("seller@fitoherb.com");
             req.setName("Seller");
-            req.setRole(UserRole.SELLER);
+            req.setRole(UserRole.VENDEDOR);
             req.setCodVendedor("V100");
 
             when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.empty());
@@ -316,13 +367,13 @@ class AuthorizationServiceTest {
 
         private void authenticate(Object principal) {
             SecurityContextHolder.getContext().setAuthentication(
-                    new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+                    new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_USUARIO"))));
         }
 
         @Test
         @DisplayName("Usuario da sessao e o dono do e-mail")
         void trueForOwnEmail() {
-            User user = new User("user@fitoherb.com", "h", "User", UserRole.USER);
+            User user = new User("user@fitoherb.com", "h", "User", UserRole.USUARIO);
             authenticate(user);
             assertTrue(authorizationService.isSelf("user@fitoherb.com"));
         }
@@ -330,7 +381,7 @@ class AuthorizationServiceTest {
         @Test
         @DisplayName("E-mail de outro usuario")
         void falseForOtherEmail() {
-            authenticate(new User("user@fitoherb.com", "h", "User", UserRole.USER));
+            authenticate(new User("user@fitoherb.com", "h", "User", UserRole.USUARIO));
             assertFalse(authorizationService.isSelf("admin@fitoherb.com"));
             assertFalse(authorizationService.isSelf(null));
         }

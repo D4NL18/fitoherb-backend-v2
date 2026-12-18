@@ -89,7 +89,7 @@ class ProductControllerContractTest {
         }
 
         @Test
-        @WithMockUser(roles = "USER")
+        @WithMockUser(roles = "USUARIO")
         @DisplayName("IMG-001: POST /products sem 'image' com curationStatus COMPLETE deve retornar 400 Bad Request")
         void createProductWithoutImageRejectedWhenComplete() throws Exception {
             when(authorizationService.isAdminOrUser()).thenReturn(true);

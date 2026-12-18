@@ -27,7 +27,7 @@ class DatabaseConstraintInitializerTest {
         assertDoesNotThrow(() -> initializer.run(new DefaultApplicationArguments()));
 
         verify(jdbcTemplate).execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check");
-        verify(jdbcTemplate).execute("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role >= 0 AND role <= 2)");
+        verify(jdbcTemplate).execute("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role >= 0 AND role <= 3)");
     }
 
     @Test

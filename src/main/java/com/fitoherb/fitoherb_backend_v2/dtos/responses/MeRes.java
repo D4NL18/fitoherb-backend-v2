@@ -12,9 +12,9 @@ public record MeRes(
         String name,
         @Schema(description = "E-mail do usuário", example = "maria@fitoherb.com.br")
         String email,
-        @Schema(description = "Cargo", example = "SELLER")
+        @Schema(description = "Cargo", example = "VENDEDOR")
         UserRole role,
-        @Schema(description = "Código do vendedor no ERP; null fora de SELLER", example = "V0123", nullable = true)
+        @Schema(description = "Código do vendedor no ERP; null fora de VENDEDOR", example = "V0123", nullable = true)
         String codVendedor,
         @Schema(description = "Serviços do hub permitidos ao cargo (IDs estáveis)", example = "[\"ROTAS\",\"ALTERAR_SENHA\",\"CATALOGO\",\"VENDEDOR\"]")
         List<HubService> servicos
