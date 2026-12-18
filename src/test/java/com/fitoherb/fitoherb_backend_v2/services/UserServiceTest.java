@@ -197,7 +197,7 @@ class UserServiceTest {
         void updateRejectsDuplicatedCodVendedor() {
             userEntity.setId("user-1");
             UserReq req = new UserReq();
-            req.setRole(UserRole.SELLER);
+            req.setRole(UserRole.VENDEDOR);
             req.setCodVendedor("V100");
             when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
             when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(true);
@@ -211,7 +211,7 @@ class UserServiceTest {
         void updateAcceptsOwnCodVendedor() {
             userEntity.setId("user-1");
             UserReq req = new UserReq();
-            req.setRole(UserRole.SELLER);
+            req.setRole(UserRole.VENDEDOR);
             req.setCodVendedor("V100");
             when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
             when(userRepository.existsByCodVendedorAndIdNot("V100", "user-1")).thenReturn(false);
@@ -243,12 +243,12 @@ class UserServiceTest {
         @DisplayName("Mudanca de cargo revoga as sessoes; editar so o nome nao")
         void roleChangeRevokesSessions() {
             userEntity.setId("user-1");
-            userEntity.setRole(UserRole.USER);
+            userEntity.setRole(UserRole.USUARIO);
             when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(userEntity));
 
             UserReq sameRole = new UserReq();
             sameRole.setName("Outro Nome");
-            sameRole.setRole(UserRole.USER);
+            sameRole.setRole(UserRole.USUARIO);
             userService.updateUserByEmail("daniel@fitoherb.com", sameRole);
             verify(refreshTokenService, never()).revokeAllByUser(anyString());
 

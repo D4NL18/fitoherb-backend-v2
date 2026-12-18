@@ -26,7 +26,7 @@ public class UserReq implements CargoComCodVendedor {
     @NotNull(message = MSG_REQUIRED_FIELD)
     private UserRole role;
 
-    @Schema(description = "Código do vendedor no ERP. Obrigatório para SELLER e proibido para os demais cargos",
+    @Schema(description = "Código do vendedor no ERP. Obrigatório para VENDEDOR e proibido para os demais cargos",
             example = "V0123", nullable = true)
     @Size(max = MAX_COD_VENDEDOR_LENGTH, message = MSG_COD_VENDEDOR_INVALID)
     @Pattern(regexp = COD_VENDEDOR_REGEX, message = MSG_COD_VENDEDOR_INVALID)

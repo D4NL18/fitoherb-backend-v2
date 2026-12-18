@@ -32,4 +32,7 @@ public class ImageUrlBuilder {
 
     @Named("toSupplierPublicUrl")
     public String buildSupplierUrl(String imagePath) { return buildUrl("suppliers", imagePath); }
+
+    @Named("toCampaignPublicUrl")
+    public String buildCampaignUrl(String imagePath) { return buildUrl("campaigns", imagePath); }
 }

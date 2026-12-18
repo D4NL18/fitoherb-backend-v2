@@ -29,7 +29,7 @@ public class SavedLocationController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "List of saved locations retrieved successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized - JWT session invalid or expired"),
-            @ApiResponse(responseCode = "403", description = "Forbidden - Requires SELLER or ADMIN role")
+            @ApiResponse(responseCode = "403", description = "Forbidden - Requires VENDEDOR or ADMIN role")
     })
     @PreAuthorize("@authorizationService.isAdminOrSeller()")
     @GetMapping

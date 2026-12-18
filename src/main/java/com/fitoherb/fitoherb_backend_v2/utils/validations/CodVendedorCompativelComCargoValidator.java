@@ -18,7 +18,7 @@ public class CodVendedorCompativelComCargoValidator
         }
 
         boolean temCodigo = value.getCodVendedor() != null;
-        boolean ehVendedor = value.getRole() == UserRole.SELLER;
+        boolean ehVendedor = value.getRole() == UserRole.VENDEDOR;
 
         if (ehVendedor == temCodigo) {
             return true;
