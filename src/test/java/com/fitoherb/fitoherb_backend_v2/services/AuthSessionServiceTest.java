@@ -54,12 +54,12 @@ class AuthSessionServiceTest {
     }
 
     @Test
-    @DisplayName("GERENTE: codVendedor null e lista de servicos vazia")
+    @DisplayName("GERENTE: codVendedor null e servicos do gerente no hub")
     void gerenteMe() {
         MeRes me = service.me(auth(user(UserRole.GERENTE, "LIXO")));
         assertEquals(UserRole.GERENTE, me.role());
         assertNull(me.codVendedor());
-        assertTrue(me.servicos().isEmpty());
+        assertEquals(HubPermissions.servicosPara(UserRole.GERENTE), me.servicos());
     }
 
     @Test

@@ -33,6 +33,7 @@ public class GcsFileStorageService implements FileStorageService {
     private final String categoryFolder = "categories";
     private final String productFolder = "products";
     private final String bannerFolder = "banners";
+    private final String campaignFolder = "campaigns";
 
     private static final Logger log = LoggerFactory.getLogger(GcsFileStorageService.class);
     
@@ -159,5 +160,15 @@ public class GcsFileStorageService implements FileStorageService {
 
     public void deleteBannerImage(String fileName) {
         deleteFile(fileName, bannerFolder);
+    }
+
+    @Override
+    public String storeCampaignImage(MultipartFile file) {
+        return storeFile(file, campaignFolder);
+    }
+
+    @Override
+    public void deleteCampaignImage(String fileName) {
+        deleteFile(fileName, campaignFolder);
     }
 }

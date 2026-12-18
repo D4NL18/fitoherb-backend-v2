@@ -32,6 +32,7 @@ public class LocalFileStorageService implements FileStorageService {
     private final String categoryFolder = "categories";
     private final String productFolder = "products";
     private final String bannerFolder = "banners";
+    private final String campaignFolder = "campaigns";
 
     @PostConstruct
     private void init() {
@@ -40,6 +41,7 @@ public class LocalFileStorageService implements FileStorageService {
             Files.createDirectories(Paths.get(storagePath, categoryFolder));
             Files.createDirectories(Paths.get(storagePath, productFolder));
             Files.createDirectories(Paths.get(storagePath, bannerFolder));
+            Files.createDirectories(Paths.get(storagePath, campaignFolder));
         } catch (IOException e) {
             log.error("Could not create local storage directories", e);
             throw new FileStorageException("Could not create local storage directories: " + e.getMessage());
@@ -171,5 +173,15 @@ public class LocalFileStorageService implements FileStorageService {
     @Override
     public void deleteBannerImage(String fileName) {
         deleteFile(fileName, bannerFolder);
+    }
+
+    @Override
+    public String storeCampaignImage(MultipartFile file) {
+        return storeFile(file, campaignFolder);
+    }
+
+    @Override
+    public void deleteCampaignImage(String fileName) {
+        deleteFile(fileName, campaignFolder);
     }
 }

@@ -37,12 +37,10 @@ class HubPermissionsTest {
     }
 
     @Test
-    @DisplayName("GERENTE: role vazia por enquanto, sem nenhum servico permitido")
-    void gerenteHasNoServices() {
-        assertTrue(HubPermissions.servicosPara(UserRole.GERENTE).isEmpty());
-        for (HubService service : HubService.values()) {
-            assertFalse(HubPermissions.permite(UserRole.GERENTE, service), service.name());
-        }
+    @DisplayName("GERENTE: Rotas, Alterar Senha, Catalogo, Lista de Precos e Area do Vendedor")
+    void gerenteServices() {
+        assertEquals(List.of(ROTAS, ALTERAR_SENHA, CATALOGO, LISTA_PRECOS, VENDEDOR),
+                HubPermissions.servicosPara(UserRole.GERENTE));
     }
 
     @Test

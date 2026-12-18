@@ -206,6 +206,9 @@ class AuthorizationServiceTest {
             doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_ADMIN")))
                     .when(authentication).getAuthorities();
             assertTrue(authorizationService.isAdmin());
+            assertTrue(authorizationService.isAdminOrManager());
+            assertTrue(authorizationService.isAdminOrSeller());
+            assertTrue(authorizationService.isAdminOrUser());
         }
 
         @Test
@@ -219,6 +222,8 @@ class AuthorizationServiceTest {
             assertTrue(authorizationService.isAdminOrUser());
             assertFalse(authorizationService.isAdmin());
             assertFalse(authorizationService.isSeller());
+            assertFalse(authorizationService.isManager());
+            assertFalse(authorizationService.isAdminOrManager());
             assertFalse(authorizationService.isAdminOrSeller());
         }
 
@@ -233,21 +238,25 @@ class AuthorizationServiceTest {
             assertTrue(authorizationService.isAdminOrSeller());
             assertFalse(authorizationService.isAdmin());
             assertFalse(authorizationService.isUser());
+            assertFalse(authorizationService.isManager());
+            assertFalse(authorizationService.isAdminOrManager());
             assertFalse(authorizationService.isAdminOrUser());
         }
 
         @Test
-        @DisplayName("GERENTE (role vazia) nao tem acesso a isAdmin(), isUser(), isSeller(), isAdminOrUser() nem isAdminOrSeller()")
-        void gerenteHasNoPermissionsYet() {
+        @DisplayName("GERENTE tem acesso via isManager(), isAdminOrManager() e isAdminOrSeller(), mas nao isAdmin(), isUser(), isSeller() nem isAdminOrUser()")
+        void gerenteRoleChecks() {
             when(securityContext.getAuthentication()).thenReturn(authentication);
             when(authentication.isAuthenticated()).thenReturn(true);
             doReturn(Collections.singleton(new SimpleGrantedAuthority("ROLE_GERENTE")))
                     .when(authentication).getAuthorities();
+            assertTrue(authorizationService.isManager());
+            assertTrue(authorizationService.isAdminOrManager());
+            assertTrue(authorizationService.isAdminOrSeller());
             assertFalse(authorizationService.isAdmin());
             assertFalse(authorizationService.isUser());
             assertFalse(authorizationService.isSeller());
             assertFalse(authorizationService.isAdminOrUser());
-            assertFalse(authorizationService.isAdminOrSeller());
         }
     }
 

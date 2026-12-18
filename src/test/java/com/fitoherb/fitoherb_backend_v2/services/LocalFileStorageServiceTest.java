@@ -25,6 +25,7 @@ class LocalFileStorageServiceTest {
     private String supplierPath;
     private String categoryPath;
     private String productPath;
+    private String campaignPath;
 
     @BeforeEach
     void setup() throws Exception {
@@ -39,6 +40,7 @@ class LocalFileStorageServiceTest {
         supplierPath = tempDir.resolve("suppliers").toString();
         categoryPath = tempDir.resolve("categories").toString();
         productPath = tempDir.resolve("products").toString();
+        campaignPath = tempDir.resolve("campaigns").toString();
     }
 
     private byte[] getValidImageBytes() {
@@ -89,6 +91,17 @@ class LocalFileStorageServiceTest {
         }
 
         @Test
+        void storeCampaignImageSuccess() {
+            MockMultipartFile file = new MockMultipartFile("file", "campaign.jpg", "image/jpeg", getValidImageBytes());
+
+            String fileName = fileStorageService.storeCampaignImage(file);
+
+            assertNotNull(fileName);
+            assertTrue(fileName.endsWith(".jpg"));
+            assertTrue(Files.exists(Path.of(campaignPath).resolve(fileName)));
+        }
+
+        @Test
         void storeFileEmptyError() {
             MockMultipartFile file = new MockMultipartFile("file", "", "text/plain", new byte[0]);
             assertThrows(FileStorageException.class, () -> fileStorageService.storeProductImage(file));
@@ -105,6 +118,16 @@ class LocalFileStorageServiceTest {
             Files.write(filePath, "data".getBytes());
 
             fileStorageService.deleteSupplierImage("test-image.jpg");
+
+            assertFalse(Files.exists(filePath));
+        }
+
+        @Test
+        void deleteCampaignImageSuccess() throws IOException {
+            Path filePath = Files.createDirectories(Path.of(campaignPath)).resolve("campaign-test.jpg");
+            Files.write(filePath, "data".getBytes());
+
+            fileStorageService.deleteCampaignImage("campaign-test.jpg");
 
             assertFalse(Files.exists(filePath));
         }

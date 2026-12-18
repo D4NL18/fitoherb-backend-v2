@@ -374,14 +374,15 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("GERENTE: role vazia por enquanto, codVendedor null e servicos vazios")
+        @DisplayName("GERENTE: codVendedor null e servicos do gerente no hub")
         void gerenteMe() throws Exception {
             Session session = login(GERENTE, false);
             mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.role").value("GERENTE"))
                     .andExpect(jsonPath("$.codVendedor").isEmpty())
-                    .andExpect(jsonPath("$.servicos.length()").value(0));
+                    .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
+                            "ROTAS", "ALTERAR_SENHA", "CATALOGO", "LISTA_PRECOS", "VENDEDOR")));
         }
 
         @Test
@@ -437,11 +438,15 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("GERENTE: 403 em /users, CRUDs e /scheduled-routes (role vazia por enquanto)")
-        void gerenteIsForbiddenOnProtectedEndpoints() throws Exception {
+        @DisplayName("GERENTE: 403 em /users e CRUDs administrativos, mas acessa rotas comerciais (/scheduled-routes e /saved-locations)")
+        void gerenteAuthorizationChecks() throws Exception {
             Cookie access = new Cookie("fh_access", login(GERENTE, false).access());
-            for (String path : List.of("/users", "/products", "/product_categories", "/suppliers", "/banners", "/scheduled-routes")) {
+            for (String path : List.of("/users", "/products", "/product_categories", "/suppliers", "/banners")) {
                 mockMvc.perform(get(path).cookie(access)).andExpect(status().isForbidden());
+            }
+            for (String path : List.of("/scheduled-routes", "/saved-locations")) {
+                mockMvc.perform(get(path).cookie(access))
+                        .andExpect(result -> assertNotEquals(403, result.getResponse().getStatus()));
             }
         }
 
