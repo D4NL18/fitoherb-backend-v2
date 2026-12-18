@@ -22,7 +22,7 @@ import static com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConst
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * P-508: cod_vendedor obrigatorio para SELLER, proibido para os demais cargos, formato alfanumerico 1-20.
+ * P-508: cod_vendedor obrigatorio para VENDEDOR, proibido para os demais cargos, formato alfanumerico 1-20.
  */
 class CodVendedorValidationTest {
 
@@ -69,22 +69,22 @@ class CodVendedorValidationTest {
     class RegisterTests {
 
         @Test
-        @DisplayName("P-508: SELLER sem codigo do vendedor e rejeitado no campo codVendedor")
+        @DisplayName("P-508: VENDEDOR sem codigo do vendedor e rejeitado no campo codVendedor")
         void sellerWithoutCodeIsRejected() {
-            var violations = validator.validate(register(UserRole.SELLER, null));
+            var violations = validator.validate(register(UserRole.VENDEDOR, null));
             assertEquals(Set.of(MSG_COD_VENDEDOR_REQUIRED), codVendedorMessages(violations));
         }
 
         @Test
-        @DisplayName("P-508: SELLER com codigo valido passa")
+        @DisplayName("P-508: VENDEDOR com codigo valido passa")
         void sellerWithCodeIsAccepted() {
-            assertTrue(validator.validate(register(UserRole.SELLER, "V0123")).isEmpty());
+            assertTrue(validator.validate(register(UserRole.VENDEDOR, "V0123")).isEmpty());
         }
 
         @Test
-        @DisplayName("P-508: USER com codigo do vendedor e rejeitado")
+        @DisplayName("P-508: USUARIO com codigo do vendedor e rejeitado")
         void userWithCodeIsRejected() {
-            var violations = validator.validate(register(UserRole.USER, "V0123"));
+            var violations = validator.validate(register(UserRole.USUARIO, "V0123"));
             assertEquals(Set.of(MSG_COD_VENDEDOR_NOT_ALLOWED), codVendedorMessages(violations));
         }
 
@@ -96,16 +96,24 @@ class CodVendedorValidationTest {
         }
 
         @Test
-        @DisplayName("P-508: ADMIN e USER sem codigo passam")
+        @DisplayName("P-508: GERENTE com codigo do vendedor e rejeitado")
+        void gerenteWithCodeIsRejected() {
+            var violations = validator.validate(register(UserRole.GERENTE, "V0123"));
+            assertEquals(Set.of(MSG_COD_VENDEDOR_NOT_ALLOWED), codVendedorMessages(violations));
+        }
+
+        @Test
+        @DisplayName("P-508: ADMIN, USUARIO e GERENTE sem codigo passam")
         void nonSellerWithoutCodeIsAccepted() {
             assertTrue(validator.validate(register(UserRole.ADMIN, null)).isEmpty());
-            assertTrue(validator.validate(register(UserRole.USER, null)).isEmpty());
+            assertTrue(validator.validate(register(UserRole.USUARIO, null)).isEmpty());
+            assertTrue(validator.validate(register(UserRole.GERENTE, null)).isEmpty());
         }
 
         @Test
         @DisplayName("P-508: codigo em branco vira ausente (campo escondido no formulario envia \"\")")
         void blankCodeIsTreatedAsAbsent() {
-            RegisterReq req = register(UserRole.USER, "   ");
+            RegisterReq req = register(UserRole.USUARIO, "   ");
             assertNull(req.getCodVendedor());
             assertTrue(validator.validate(req).isEmpty());
         }
@@ -113,15 +121,15 @@ class CodVendedorValidationTest {
         @Test
         @DisplayName("S-05: codigo normalizado com strip + maiusculas (v100 e V100 sao o mesmo vendedor)")
         void codeIsUppercased() {
-            assertEquals("V100", register(UserRole.SELLER, "v100").getCodVendedor());
-            assertEquals("AB1", register(UserRole.SELLER, "  ab1 ").getCodVendedor());
-            assertEquals("V1", update(UserRole.SELLER, "v1").getCodVendedor());
+            assertEquals("V100", register(UserRole.VENDEDOR, "v100").getCodVendedor());
+            assertEquals("AB1", register(UserRole.VENDEDOR, "  ab1 ").getCodVendedor());
+            assertEquals("V1", update(UserRole.VENDEDOR, "v1").getCodVendedor());
         }
 
         @Test
         @DisplayName("S-05: caractere de controle nao e removido pela normalizacao e continua invalido")
         void controlCharStaysInvalid() {
-            var violations = validator.validate(register(UserRole.SELLER, "V\u0000"));
+            var violations = validator.validate(register(UserRole.VENDEDOR, "V\u0000"));
             assertTrue(codVendedorMessages(violations).contains(MSG_COD_VENDEDOR_INVALID));
         }
 
@@ -129,7 +137,7 @@ class CodVendedorValidationTest {
         @ValueSource(strings = {"AB-12", "12 34", "123456789012345678901", "<script>", "1;DROP", "ção1"})
         @DisplayName("P-508: formatos fora de [A-Za-z0-9]{1,20} sao rejeitados")
         void invalidFormatIsRejected(String code) {
-            var violations = validator.validate(register(UserRole.SELLER, code));
+            var violations = validator.validate(register(UserRole.VENDEDOR, code));
             assertTrue(codVendedorMessages(violations).contains(MSG_COD_VENDEDOR_INVALID),
                     "esperava mensagem de formato para " + code);
         }
@@ -138,7 +146,7 @@ class CodVendedorValidationTest {
         @ValueSource(strings = {"1", "V1", "ABCdef0123", "12345678901234567890"})
         @DisplayName("P-508: formatos alfanumericos de 1 a 20 caracteres sao aceitos")
         void validFormatIsAccepted(String code) {
-            assertTrue(validator.validate(register(UserRole.SELLER, code)).isEmpty());
+            assertTrue(validator.validate(register(UserRole.VENDEDOR, code)).isEmpty());
         }
     }
 
@@ -147,23 +155,31 @@ class CodVendedorValidationTest {
     class UpdateTests {
 
         @Test
-        @DisplayName("P-508: mudar para SELLER exige codigo")
+        @DisplayName("P-508: mudar para VENDEDOR exige codigo")
         void changingToSellerRequiresCode() {
-            var violations = validator.validate(update(UserRole.SELLER, null));
+            var violations = validator.validate(update(UserRole.VENDEDOR, null));
             assertEquals(Set.of(MSG_COD_VENDEDOR_REQUIRED), codVendedorMessages(violations));
         }
 
         @Test
-        @DisplayName("P-508: USER com codigo e rejeitado na edicao")
+        @DisplayName("P-508: USUARIO com codigo e rejeitado na edicao")
         void userWithCodeIsRejected() {
-            var violations = validator.validate(update(UserRole.USER, "V1"));
+            var violations = validator.validate(update(UserRole.USUARIO, "V1"));
             assertEquals(Set.of(MSG_COD_VENDEDOR_NOT_ALLOWED), codVendedorMessages(violations));
         }
 
         @Test
-        @DisplayName("P-508: SELLER com codigo valido passa na edicao")
+        @DisplayName("P-508: GERENTE com codigo e rejeitado na edicao e sem codigo passa")
+        void gerenteValidationOnUpdate() {
+            var violations = validator.validate(update(UserRole.GERENTE, "V1"));
+            assertEquals(Set.of(MSG_COD_VENDEDOR_NOT_ALLOWED), codVendedorMessages(violations));
+            assertTrue(validator.validate(update(UserRole.GERENTE, null)).isEmpty());
+        }
+
+        @Test
+        @DisplayName("P-508: VENDEDOR com codigo valido passa na edicao")
         void sellerWithCodeIsAccepted() {
-            assertTrue(validator.validate(update(UserRole.SELLER, "V1")).isEmpty());
+            assertTrue(validator.validate(update(UserRole.VENDEDOR, "V1")).isEmpty());
         }
 
         @Test

@@ -53,7 +53,7 @@ class SavedLocationServiceTest {
         sellerUser.setId("seller-uuid-123");
         sellerUser.setEmail("vendedor@fitoherb.com");
         sellerUser.setName("Vendedor Fitoherb");
-        sellerUser.setRole(UserRole.SELLER);
+        sellerUser.setRole(UserRole.VENDEDOR);
 
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(sellerUser.getEmail(), null, sellerUser.getAuthorities())

@@ -115,7 +115,7 @@ public class AuthController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Sessão atual (hub)", description = "Retorna nome, e-mail, cargo, código do vendedor (só SELLER) e os serviços do hub permitidos ao cargo, calculados pela matriz HubPermissions.")
+    @Operation(summary = "Sessão atual (hub)", description = "Retorna nome, e-mail, cargo, código do vendedor (só VENDEDOR) e os serviços do hub permitidos ao cargo, calculados pela matriz HubPermissions.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Sessão válida", content = @Content(schema = @Schema(implementation = MeRes.class))),
             @ApiResponse(responseCode = "401", description = "Sem sessão ou sessão expirada", content = @Content(schema = @Schema(implementation = RestErrorMessage.class))),

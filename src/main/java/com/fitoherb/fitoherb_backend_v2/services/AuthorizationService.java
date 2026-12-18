@@ -45,7 +45,7 @@ public class AuthorizationService implements UserDetailsService {
                 !(authentication instanceof AnonymousAuthenticationToken);
     }
 
-    public boolean isAdmin() {
+    private boolean hasAuthority(String role) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null || !authentication.isAuthenticated() ||
@@ -54,31 +54,23 @@ public class AuthorizationService implements UserDetailsService {
         }
 
         return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(authority -> authority.getAuthority().equals(role));
+    }
+
+    public boolean isAdmin() {
+        return hasAuthority("ROLE_ADMIN");
     }
 
     public boolean isSeller() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated() ||
-                authentication instanceof AnonymousAuthenticationToken) {
-            return false;
-        }
-
-        return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SELLER"));
+        return hasAuthority("ROLE_VENDEDOR");
     }
 
     public boolean isUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return hasAuthority("ROLE_USUARIO");
+    }
 
-        if (authentication == null || !authentication.isAuthenticated() ||
-                authentication instanceof AnonymousAuthenticationToken) {
-            return false;
-        }
-
-        return authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_USER"));
+    public boolean isManager() {
+        return hasAuthority("ROLE_GERENTE");
     }
 
     /**
@@ -95,7 +87,11 @@ public class AuthorizationService implements UserDetailsService {
     }
 
     public boolean isAdminOrSeller() {
-        return isAdmin() || isSeller();
+        return isAdmin() || isSeller() || isManager();
+    }
+
+    public boolean isAdminOrManager() {
+        return isAdmin() || isManager();
     }
 
     public boolean isAdminOrUser() {

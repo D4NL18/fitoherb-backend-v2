@@ -10,7 +10,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * P-508: o codigo do vendedor (ERP) e obrigatorio quando o cargo e SELLER e proibido nos demais.
+ * P-508: o codigo do vendedor (ERP) e obrigatorio quando o cargo e VENDEDOR e proibido nos demais.
  * A violacao e reportada no campo {@code codVendedor}, para o envelope de validacao listar o campo certo.
  */
 @Documented

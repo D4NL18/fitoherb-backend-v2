@@ -48,8 +48,9 @@ class AuthSessionIntegrationTest {
 
     static final String PASSWORD = "Senha@Forte123";
     static final String ADMIN = "admin.hub@fitoherb.com.br";
-    static final String USER = "user.hub@fitoherb.com.br";
-    static final String SELLER = "seller.hub@fitoherb.com.br";
+    static final String USUARIO = "usuario.hub@fitoherb.com.br";
+    static final String VENDEDOR = "vendedor.hub@fitoherb.com.br";
+    static final String GERENTE = "gerente.hub@fitoherb.com.br";
     static final String XRW = "X-Requested-With";
     static final String XHR = "XMLHttpRequest";
 
@@ -68,8 +69,9 @@ class AuthSessionIntegrationTest {
         refreshTokenRepository.deleteAll();
         userRepository.deleteAll();
         save(ADMIN, "Admin Hub", UserRole.ADMIN, null);
-        save(USER, "User Hub", UserRole.USER, null);
-        save(SELLER, "Seller Hub", UserRole.SELLER, "V100");
+        save(USUARIO, "Usuario Hub", UserRole.USUARIO, null);
+        save(VENDEDOR, "Vendedor Hub", UserRole.VENDEDOR, "V100");
+        save(GERENTE, "Gerente Hub", UserRole.GERENTE, null);
     }
 
     private void save(String email, String name, UserRole role, String codVendedor) {
@@ -109,7 +111,7 @@ class AuthSessionIntegrationTest {
     }
 
     @Nested
-    @DisplayName("Login dos 3 cargos (P-503)")
+    @DisplayName("Login dos 4 cargos (P-503)")
     class LoginTests {
 
         @ParameterizedTest
@@ -118,8 +120,9 @@ class AuthSessionIntegrationTest {
         void loginSetsCookies(UserRole role) throws Exception {
             String email = switch (role) {
                 case ADMIN -> ADMIN;
-                case USER -> USER;
-                case SELLER -> SELLER;
+                case USUARIO -> USUARIO;
+                case VENDEDOR -> VENDEDOR;
+                case GERENTE -> GERENTE;
             };
             Session session = login(email, true);
 
@@ -147,7 +150,7 @@ class AuthSessionIntegrationTest {
             assertEquals(keyProvider.getKeyId(), jwt.getKeyId());
             assertEquals(role.name(), jwt.getClaim("role").asString());
             assertEquals(email, jwt.getSubject());
-            if (role == UserRole.SELLER) {
+            if (role == UserRole.VENDEDOR) {
                 assertEquals("V100", jwt.getClaim("cod_vendedor").asString());
             } else {
                 assertTrue(jwt.getClaim("cod_vendedor").isMissing());
@@ -180,10 +183,10 @@ class AuthSessionIntegrationTest {
         @Test
         @DisplayName("Cookie fh_access autentica; Bearer ainda autentica nesta release")
         void cookieAndBearerAuthenticate() throws Exception {
-            Session session = login(USER, false);
-            mockMvc.perform(get("/users/" + USER).cookie(new Cookie("fh_access", session.access())))
+            Session session = login(USUARIO, false);
+            mockMvc.perform(get("/users/" + USUARIO).cookie(new Cookie("fh_access", session.access())))
                     .andExpect(status().isOk());
-            mockMvc.perform(get("/users/" + USER).header("Authorization", "Bearer " + session.access()))
+            mockMvc.perform(get("/users/" + USUARIO).header("Authorization", "Bearer " + session.access()))
                     .andExpect(status().isOk());
         }
     }
@@ -211,7 +214,7 @@ class AuthSessionIntegrationTest {
         @Test
         @DisplayName("Reuso de refresh ja usado: 401, apaga cookies e revoga a familia (o refresh novo tambem morre)")
         void reuseRevokesFamily() throws Exception {
-            Session first = login(SELLER, true);
+            Session first = login(VENDEDOR, true);
             Session second = session(mockMvc.perform(refreshWith(first.refresh())).andExpect(status().isOk()).andReturn());
 
             MvcResult reuse = mockMvc.perform(refreshWith(first.refresh()))
@@ -250,7 +253,7 @@ class AuthSessionIntegrationTest {
         @Test
         @DisplayName("Revoga o refresh e apaga cookies novos e antigos")
         void logoutRevokesAndClears() throws Exception {
-            Session session = login(USER, true);
+            Session session = login(USUARIO, true);
 
             MvcResult result = mockMvc.perform(post("/auth/logout").header(XRW, XHR)
                             .cookie(new Cookie("fh_refresh", session.refresh()), new Cookie("fh_access", session.access())))
@@ -281,16 +284,16 @@ class AuthSessionIntegrationTest {
         @DisplayName("S-06: cookie valido + Authorization lixo sem X-Requested-With: 403")
         void junkAuthorizationDoesNotBypassCsrf() throws Exception {
             Session session = login(ADMIN, false);
-            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + USER)
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + USUARIO)
                             .cookie(new Cookie("fh_access", session.access())).header("Authorization", "x"))
                     .andExpect(status().isForbidden());
-            assertTrue(userRepository.findByEmail(USER).isPresent());
+            assertTrue(userRepository.findByEmail(USUARIO).isPresent());
         }
 
         @Test
         @DisplayName("Logout por cookie sem X-Requested-With: 403 e o refresh continua valido")
         void logoutWithoutHeaderIsForbidden() throws Exception {
-            Session session = login(USER, false);
+            Session session = login(USUARIO, false);
             mockMvc.perform(post("/auth/logout").cookie(new Cookie("fh_refresh", session.refresh())))
                     .andExpect(status().isForbidden());
             mockMvc.perform(refreshWith(session.refresh())).andExpect(status().isOk());
@@ -301,7 +304,7 @@ class AuthSessionIntegrationTest {
         void loginIsExempt() throws Exception {
             mockMvc.perform(post("/auth/login").cookie(new Cookie("fh_access", "antigo"))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"" + USER + "\",\"password\":\"" + PASSWORD + "\"}"))
+                            .content("{\"email\":\"" + USUARIO + "\",\"password\":\"" + PASSWORD + "\"}"))
                     .andExpect(status().isOk());
         }
 
@@ -348,24 +351,36 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("USER: CRUDs sem Usuarios e sem Dashboard")
+        @DisplayName("USUARIO: CRUDs sem Usuarios e sem Dashboard")
         void userMe() throws Exception {
-            Session session = login(USER, false);
+            Session session = login(USUARIO, false);
             mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.role").value("USER"))
+                    .andExpect(jsonPath("$.role").value("USUARIO"))
                     .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
                             "PRODUTOS", "CATEGORIAS", "FORNECEDORES", "BANNERS", "ALTERAR_SENHA", "CATALOGO")));
         }
 
         @Test
-        @DisplayName("SELLER: codVendedor e servicos de vendedor")
+        @DisplayName("VENDEDOR: codVendedor e servicos de vendedor")
         void sellerMe() throws Exception {
-            Session session = login(SELLER, false);
+            Session session = login(VENDEDOR, false);
             mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.role").value("SELLER"))
+                    .andExpect(jsonPath("$.role").value("VENDEDOR"))
                     .andExpect(jsonPath("$.codVendedor").value("V100"))
+                    .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
+                            "ROTAS", "ALTERAR_SENHA", "CATALOGO", "LISTA_PRECOS", "VENDEDOR")));
+        }
+
+        @Test
+        @DisplayName("GERENTE: codVendedor null e servicos do gerente no hub")
+        void gerenteMe() throws Exception {
+            Session session = login(GERENTE, false);
+            mockMvc.perform(get("/auth/me").cookie(new Cookie("fh_access", session.access())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value("GERENTE"))
+                    .andExpect(jsonPath("$.codVendedor").isEmpty())
                     .andExpect(jsonPath("$.servicos").value(org.hamcrest.Matchers.contains(
                             "ROTAS", "ALTERAR_SENHA", "CATALOGO", "LISTA_PRECOS", "VENDEDOR")));
         }
@@ -382,15 +397,15 @@ class AuthSessionIntegrationTest {
     class RoleAuthorizationTests {
 
         @Test
-        @DisplayName("USER: 403 em /users (listar, editar, excluir) e em /auth/register")
+        @DisplayName("USUARIO: 403 em /users (listar, editar, excluir) e em /auth/register")
         void userIsForbiddenOnUsers() throws Exception {
-            Cookie access = new Cookie("fh_access", login(USER, false).access());
+            Cookie access = new Cookie("fh_access", login(USUARIO, false).access());
             mockMvc.perform(get("/users").cookie(access)).andExpect(status().isForbidden());
-            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/users/" + SELLER)
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/users/" + VENDEDOR)
                             .cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"name\":\"Outro Nome\",\"role\":\"ADMIN\"}"))
                     .andExpect(status().isForbidden());
-            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + SELLER)
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/" + VENDEDOR)
                             .cookie(access).header(XRW, XHR))
                     .andExpect(status().isForbidden());
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
@@ -399,18 +414,18 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("USER continua com acesso aos CRUDs de produtos, categorias, fornecedores e banners")
+        @DisplayName("USUARIO continua com acesso aos CRUDs de produtos, categorias, fornecedores e banners")
         void userKeepsCrudAccess() throws Exception {
-            Cookie access = new Cookie("fh_access", login(USER, false).access());
+            Cookie access = new Cookie("fh_access", login(USUARIO, false).access());
             for (String path : List.of("/products", "/product_categories", "/suppliers", "/banners")) {
                 mockMvc.perform(get(path).cookie(access)).andExpect(status().isOk());
             }
         }
 
         @Test
-        @DisplayName("SELLER: 403 em produtos, categorias, fornecedores e banners (leitura e escrita)")
+        @DisplayName("VENDEDOR: 403 em produtos, categorias, fornecedores e banners (leitura e escrita)")
         void sellerIsForbiddenOnCruds() throws Exception {
-            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            Cookie access = new Cookie("fh_access", login(VENDEDOR, false).access());
             for (String path : List.of("/products", "/product_categories", "/suppliers", "/banners")) {
                 mockMvc.perform(get(path).cookie(access)).andExpect(status().isForbidden());
             }
@@ -423,9 +438,22 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("SELLER mantem a aba Rotas (locais salvos)")
+        @DisplayName("GERENTE: 403 em /users e CRUDs administrativos, mas acessa rotas comerciais (/scheduled-routes e /saved-locations)")
+        void gerenteAuthorizationChecks() throws Exception {
+            Cookie access = new Cookie("fh_access", login(GERENTE, false).access());
+            for (String path : List.of("/users", "/products", "/product_categories", "/suppliers", "/banners")) {
+                mockMvc.perform(get(path).cookie(access)).andExpect(status().isForbidden());
+            }
+            for (String path : List.of("/scheduled-routes", "/saved-locations")) {
+                mockMvc.perform(get(path).cookie(access))
+                        .andExpect(result -> assertNotEquals(403, result.getResponse().getStatus()));
+            }
+        }
+
+        @Test
+        @DisplayName("VENDEDOR mantem a aba Rotas (locais salvos)")
         void sellerKeepsRoutes() throws Exception {
-            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            Cookie access = new Cookie("fh_access", login(VENDEDOR, false).access());
             mockMvc.perform(get("/scheduled-routes").cookie(access))
                     .andExpect(result -> assertNotEquals(403, result.getResponse().getStatus()));
         }
@@ -434,28 +462,28 @@ class AuthSessionIntegrationTest {
         @DisplayName("ADMIN: lista usuarios com codVendedor")
         void adminListsUsers() throws Exception {
             Cookie access = new Cookie("fh_access", login(ADMIN, false).access());
-            mockMvc.perform(get("/users/" + SELLER).cookie(access))
+            mockMvc.perform(get("/users/" + VENDEDOR).cookie(access))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.codVendedor").value("V100"));
         }
 
         @Test
-        @DisplayName("P-508: cadastro de SELLER sem codigo → 400 no campo codVendedor; codigo repetido → 409")
+        @DisplayName("P-508: cadastro de VENDEDOR sem codigo → 400 no campo codVendedor; codigo repetido → 409")
         void registerSellerValidation() throws Exception {
             Cookie access = new Cookie("fh_access", login(ADMIN, false).access());
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\"}"))
+                            .content("{\"email\":\"novo.vendedor@fitoherb.com.br\",\"name\":\"Novo Vendedor\",\"role\":\"VENDEDOR\"}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.codVendedor").value(
                             com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants.MSG_COD_VENDEDOR_REQUIRED));
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\",\"codVendedor\":\"V100\"}"))
+                            .content("{\"email\":\"novo.vendedor@fitoherb.com.br\",\"name\":\"Novo Vendedor\",\"role\":\"VENDEDOR\",\"codVendedor\":\"V100\"}"))
                     .andExpect(status().isConflict());
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"novo.seller@fitoherb.com.br\",\"name\":\"Novo Seller\",\"role\":\"SELLER\",\"codVendedor\":\"v100\"}"))
+                            .content("{\"email\":\"novo.vendedor@fitoherb.com.br\",\"name\":\"Novo Vendedor\",\"role\":\"VENDEDOR\",\"codVendedor\":\"v100\"}"))
                     .andExpect(status().isConflict());
             mockMvc.perform(post("/auth/register").cookie(access).header(XRW, XHR).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"email\":\"novo.user@fitoherb.com.br\",\"name\":\"Novo User\",\"role\":\"USER\",\"codVendedor\":\"V200\"}"))
+                            .content("{\"email\":\"novo.usuario@fitoherb.com.br\",\"name\":\"Novo Usuario\",\"role\":\"USUARIO\",\"codVendedor\":\"V200\"}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.codVendedor").value(
                             com.fitoherb.fitoherb_backend_v2.utils.validations.ValidationConstants.MSG_COD_VENDEDOR_NOT_ALLOWED));
@@ -475,36 +503,36 @@ class AuthSessionIntegrationTest {
         }
 
         @Test
-        @DisplayName("USER trocando a senha do ADMIN: 403 e a senha do ADMIN nao muda")
+        @DisplayName("USUARIO trocando a senha do ADMIN: 403 e a senha do ADMIN nao muda")
         void userCannotChangeAdminPassword() throws Exception {
-            assertEquals(403, changePassword(USER, ADMIN));
+            assertEquals(403, changePassword(USUARIO, ADMIN));
             login(ADMIN, false);
         }
 
         @Test
-        @DisplayName("SELLER trocando a senha do USER: 403")
+        @DisplayName("VENDEDOR trocando a senha do USUARIO: 403")
         void sellerCannotChangeUserPassword() throws Exception {
-            assertEquals(403, changePassword(SELLER, USER));
+            assertEquals(403, changePassword(VENDEDOR, USUARIO));
         }
 
         @Test
-        @DisplayName("USER trocando a propria senha: 200")
+        @DisplayName("USUARIO trocando a propria senha: 200")
         void userChangesOwnPassword() throws Exception {
-            assertEquals(200, changePassword(USER, USER));
+            assertEquals(200, changePassword(USUARIO, USUARIO));
         }
 
         @Test
         @DisplayName("S-03: refresh emitido antes da troca de senha deixa de valer (401)")
         void passwordChangeRevokesRefresh() throws Exception {
-            Session victim = login(USER, true);
-            assertEquals(200, changePassword(ADMIN, USER));
+            Session victim = login(USUARIO, true);
+            assertEquals(200, changePassword(ADMIN, USUARIO));
             mockMvc.perform(refreshWith(victim.refresh())).andExpect(status().isUnauthorized());
         }
 
         @Test
         @DisplayName("ADMIN troca a senha de outro usuario: 200")
         void adminChangesOtherPassword() throws Exception {
-            assertEquals(200, changePassword(ADMIN, SELLER));
+            assertEquals(200, changePassword(ADMIN, VENDEDOR));
         }
     }
 
@@ -513,20 +541,20 @@ class AuthSessionIntegrationTest {
     class GetUserTests {
 
         @Test
-        @DisplayName("USER lendo o SELLER: 403 sem vazar dados")
+        @DisplayName("USUARIO lendo o VENDEDOR: 403 sem vazar dados")
         void userCannotReadOtherUser() throws Exception {
-            Cookie access = new Cookie("fh_access", login(USER, false).access());
-            MvcResult result = mockMvc.perform(get("/users/" + SELLER).cookie(access))
+            Cookie access = new Cookie("fh_access", login(USUARIO, false).access());
+            MvcResult result = mockMvc.perform(get("/users/" + VENDEDOR).cookie(access))
                     .andExpect(status().isForbidden()).andReturn();
             assertFalse(result.getResponse().getContentAsString().contains("V100"));
         }
 
         @Test
-        @DisplayName("SELLER lendo o ADMIN: 403; lendo a si mesmo: 200")
+        @DisplayName("VENDEDOR lendo o ADMIN: 403; lendo a si mesmo: 200")
         void sellerReadsOnlyItself() throws Exception {
-            Cookie access = new Cookie("fh_access", login(SELLER, false).access());
+            Cookie access = new Cookie("fh_access", login(VENDEDOR, false).access());
             mockMvc.perform(get("/users/" + ADMIN).cookie(access)).andExpect(status().isForbidden());
-            mockMvc.perform(get("/users/" + SELLER).cookie(access)).andExpect(status().isOk());
+            mockMvc.perform(get("/users/" + VENDEDOR).cookie(access)).andExpect(status().isOk());
         }
     }
 }

@@ -73,7 +73,7 @@ public class TokenService {
             if (user.getRole() != null) {
                 builder.withClaim(CLAIM_ROLE, user.getRole().name());
             }
-            if (user.getRole() == UserRole.SELLER && user.getCodVendedor() != null) {
+            if (user.getRole() == UserRole.VENDEDOR && user.getCodVendedor() != null) {
                 builder.withClaim(CLAIM_COD_VENDEDOR, user.getCodVendedor());
             }
             return builder.sign(rs256);

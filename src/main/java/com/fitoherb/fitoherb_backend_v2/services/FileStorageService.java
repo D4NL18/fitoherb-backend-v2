@@ -14,4 +14,7 @@ public interface FileStorageService {
 
     String storeBannerImage(MultipartFile file);
     void deleteBannerImage(String fileName);
+
+    String storeCampaignImage(MultipartFile file);
+    void deleteCampaignImage(String fileName);
 }

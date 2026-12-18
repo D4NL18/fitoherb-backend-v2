@@ -43,18 +43,27 @@ class AuthSessionServiceTest {
     }
 
     @Test
-    @DisplayName("SELLER: devolve codVendedor e os servicos do cargo")
+    @DisplayName("VENDEDOR: devolve codVendedor e os servicos do cargo")
     void sellerMe() {
-        MeRes me = service.me(auth(user(UserRole.SELLER, "V100")));
+        MeRes me = service.me(auth(user(UserRole.VENDEDOR, "V100")));
         assertEquals("Maria", me.name());
         assertEquals("maria@fitoherb.com.br", me.email());
-        assertEquals(UserRole.SELLER, me.role());
+        assertEquals(UserRole.VENDEDOR, me.role());
         assertEquals("V100", me.codVendedor());
-        assertEquals(HubPermissions.servicosPara(UserRole.SELLER), me.servicos());
+        assertEquals(HubPermissions.servicosPara(UserRole.VENDEDOR), me.servicos());
     }
 
     @Test
-    @DisplayName("Fora de SELLER, codVendedor e sempre null (mesmo com dado antigo no banco)")
+    @DisplayName("GERENTE: codVendedor null e servicos do gerente no hub")
+    void gerenteMe() {
+        MeRes me = service.me(auth(user(UserRole.GERENTE, "LIXO")));
+        assertEquals(UserRole.GERENTE, me.role());
+        assertNull(me.codVendedor());
+        assertEquals(HubPermissions.servicosPara(UserRole.GERENTE), me.servicos());
+    }
+
+    @Test
+    @DisplayName("Fora de VENDEDOR, codVendedor e sempre null (mesmo com dado antigo no banco)")
     void nonSellerHasNullCode() {
         MeRes me = service.me(auth(user(UserRole.ADMIN, "LIXO")));
         assertNull(me.codVendedor());
